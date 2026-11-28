@@ -59,7 +59,9 @@ class AndroidGattClientManager(
     @param:ApplicationScope private val coroutineScope: CoroutineScope,
     reassemblerFactory: MessageReassembler.Factory,
     maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
-    private val connector: BluetoothGattConnector = BluetoothGattConnectorImpl(context)
+    private val connector: BluetoothGattConnector = ApiAwareBluetoothGattConnector(
+        default = BluetoothGattConnectorImpl(context)
+    )
 ) : GattClientManager {
     private val _events = MutableSharedFlow<GattClientEvent>(
         extraBufferCapacity = 32
