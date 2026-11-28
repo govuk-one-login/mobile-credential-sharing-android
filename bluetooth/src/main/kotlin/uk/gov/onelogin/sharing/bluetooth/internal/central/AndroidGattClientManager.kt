@@ -78,6 +78,8 @@ class AndroidGattClientManager(
         handleGattEvent(it)
     }
 
+    private val connector: BluetoothGattConnector = BluetoothGattConnectorImpl(context = context)
+
     @Volatile
     private var mtu = MIN_MTU
 
@@ -127,7 +129,12 @@ class AndroidGattClientManager(
         val allowAutoConnection = false
         val transport = BluetoothDevice.TRANSPORT_LE
         bluetoothGatt = try {
-            buildBluetoothGatt(device, allowAutoConnection, callback, transport)
+            connector.connect(
+                allowAutoConnection = allowAutoConnection,
+                callback = callback,
+                device = device,
+                transport = transport,
+            )
         } catch (e: SecurityException) {
             logger.error(logTag, "Security exception", e)
             _events.tryEmit(
@@ -146,23 +153,6 @@ class AndroidGattClientManager(
             )
         }
     }
-
-    /**
-     * @throws SecurityException
-     */
-    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-    @Suppress("Deprecation")
-    private fun buildBluetoothGatt(
-        device: BluetoothDevice,
-        allowAutoConnection: Boolean,
-        callback: BluetoothGattCallback,
-        transport: Int,
-    ): BluetoothGatt? = device.connectGatt(
-            context,
-            allowAutoConnection,
-            callback,
-            transport
-        )
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun disconnect() {
