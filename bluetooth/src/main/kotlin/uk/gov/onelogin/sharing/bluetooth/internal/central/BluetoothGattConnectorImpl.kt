@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.content.Context
 import androidx.annotation.RequiresPermission
+import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
 
 class BluetoothGattConnectorImpl(
     private val context: Context
