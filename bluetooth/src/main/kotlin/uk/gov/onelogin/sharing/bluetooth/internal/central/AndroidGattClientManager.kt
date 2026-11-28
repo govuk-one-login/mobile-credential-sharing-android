@@ -60,6 +60,7 @@ class AndroidGattClientManager(
     reassemblerFactory: MessageReassembler.Factory,
     maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
     private val connector: BluetoothGattConnector = ApiAwareBluetoothGattConnector(
+        cinnamonBun = BluetoothGattConnectorImpl(context),
         default = BluetoothGattConnectorImpl(context)
     )
 ) : GattClientManager {

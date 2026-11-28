@@ -13,6 +13,7 @@ import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
 import java.util.concurrent.Executor
 
 class ApiAwareBluetoothGattConnector(
+    private val cinnamonBun: BluetoothGattConnector,
     private val default: BluetoothGattConnector
 ) : BluetoothGattConnector {
     /**
@@ -25,15 +26,14 @@ class ApiAwareBluetoothGattConnector(
         device: BluetoothDevice,
         transport: Int,
     ): BluetoothGatt? = when {
-        isCinnamonBun -> TODO("DCMAW-24555: Implement cinnamon bun variant")
-
-        else -> default.connect(
-            allowAutoConnection = allowAutoConnection,
-            callback = callback,
-            device = device,
-            transport = transport
-        )
-    }
+        isCinnamonBun -> cinnamonBun::connect
+        else -> default::connect
+    }.invoke(
+        allowAutoConnection,
+        callback,
+        device,
+        transport
+    )
 
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.CINNAMON_BUN)
     val isCinnamonBun: Boolean
