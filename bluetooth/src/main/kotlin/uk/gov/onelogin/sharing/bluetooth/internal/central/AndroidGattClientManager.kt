@@ -3,10 +3,14 @@ package uk.gov.onelogin.sharing.bluetooth.internal.central
 import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattConnectionSettings
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -42,6 +46,8 @@ import uk.gov.onelogin.sharing.core.logger.LoggerException
 import uk.gov.onelogin.sharing.core.logger.logTag
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
+import java.util.concurrent.Executor
+import java.util.concurrent.ScheduledThreadPoolExecutor
 
 const val INVALID_SERVICE = "Gatt Service does not have a state characteristic"
 
@@ -97,7 +103,7 @@ class AndroidGattClientManager(
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
-    @Suppress("DEPRECATION")
+//    @Suppress("DEPRECATION")
     override fun connect(device: BluetoothDevice, serviceUuid: UUID) {
         if (permissionChecker.checkPermissions(getBluetoothPermissions()).isNotEmpty()) {
             _events.tryEmit(
@@ -117,13 +123,11 @@ class AndroidGattClientManager(
         startSignalled.set(false)
         _events.tryEmit(GattClientEvent.Connecting)
 
+        val callback: BluetoothGattCallback = GattClientCallback(eventEmitter)
+        val allowAutoConnection = false
+        val transport = BluetoothDevice.TRANSPORT_LE
         bluetoothGatt = try {
-            device.connectGatt(
-                context,
-                false,
-                GattClientCallback(eventEmitter),
-                BluetoothDevice.TRANSPORT_LE
-            )
+            buildBluetoothGatt(device, allowAutoConnection, callback, transport)
         } catch (e: SecurityException) {
             logger.error(logTag, "Security exception", e)
             _events.tryEmit(
@@ -142,6 +146,23 @@ class AndroidGattClientManager(
             )
         }
     }
+
+    /**
+     * @throws SecurityException
+     */
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    @Suppress("Deprecation")
+    private fun buildBluetoothGatt(
+        device: BluetoothDevice,
+        allowAutoConnection: Boolean,
+        callback: BluetoothGattCallback,
+        transport: Int,
+    ): BluetoothGatt? = device.connectGatt(
+            context,
+            allowAutoConnection,
+            callback,
+            transport
+        )
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun disconnect() {
