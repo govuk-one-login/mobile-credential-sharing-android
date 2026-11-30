@@ -1,4 +1,4 @@
-package uk.gov.onelogin.sharing.bluetooth.internal.central
+package uk.gov.onelogin.sharing.bluetooth.internal.central.connector
 
 import android.Manifest
 import android.bluetooth.BluetoothDevice
@@ -8,7 +8,7 @@ import android.bluetooth.BluetoothGattConnectionSettings
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
-import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import java.util.concurrent.Executor
 
 class CinnamonBunBluetoothGattConnector(

@@ -21,10 +21,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.v3.Logger
-import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientError
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientEvent
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientManager
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnectorBinding
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.ApiAwareBluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.core.BLE_SEND_NOTIFICATION_DELAY
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_2_SERVER_UUID
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_CHARACTERISTIC_CONFIG_UUID
@@ -44,14 +46,12 @@ import uk.gov.onelogin.sharing.core.logger.LoggerException
 import uk.gov.onelogin.sharing.core.logger.logTag
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
-import java.util.concurrent.ScheduledThreadPoolExecutor
 
 const val INVALID_SERVICE = "Gatt Service does not have a state characteristic"
 
 @ContributesBinding(AppScope::class)
 @Suppress("TooManyFunctions", "LongParameterList")
 class AndroidGattClientManager(
-    private val context: Context,
     private val permissionChecker: PermissionChecker,
     private val serviceValidator: ServiceValidator,
     private val gattWriter: GattWriter,
@@ -60,10 +60,7 @@ class AndroidGattClientManager(
     @param:ApplicationScope private val coroutineScope: CoroutineScope,
     reassemblerFactory: MessageReassembler.Factory,
     maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
-    private val connector: BluetoothGattConnector = ApiAwareBluetoothGattConnector(
-        context = context,
-        executor = { command -> command.run() }
-    ),
+    @param:BluetoothGattConnectorBinding private val connector: BluetoothGattConnector,
 ) : GattClientManager {
     private val _events = MutableSharedFlow<GattClientEvent>(
         extraBufferCapacity = 32
@@ -104,7 +101,6 @@ class AndroidGattClientManager(
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
-    //    @Suppress("DEPRECATION")
     override fun connect(device: BluetoothDevice, serviceUuid: UUID) {
         if (permissionChecker.checkPermissions(getBluetoothPermissions()).isNotEmpty()) {
             _events.tryEmit(

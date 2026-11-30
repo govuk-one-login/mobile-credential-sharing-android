@@ -1,19 +1,15 @@
-package uk.gov.onelogin.sharing.bluetooth.internal.central
+package uk.gov.onelogin.sharing.bluetooth.internal.central.connector
 
 import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
-import android.bluetooth.BluetoothGattConnectionSettings
 import android.content.Context
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresPermission
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Named
-import dev.zacsweers.metro.binding
-import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import java.util.concurrent.Executor
 
 @Named("ApiAwareBluetoothGattConnector")
@@ -22,9 +18,9 @@ class ApiAwareBluetoothGattConnector internal constructor(
     internal val default: BluetoothGattConnector
 ) : BluetoothGattConnector {
 
-    constructor(
+    @JvmOverloads constructor(
         context: Context,
-        executor: Executor,
+        executor: Executor = { command -> command.run() },
     ) : this(
         cinnamonBun = CinnamonBunBluetoothGattConnector(executor),
         default = BluetoothGattConnectorImpl(context)

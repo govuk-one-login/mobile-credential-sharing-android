@@ -1,20 +1,20 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.central
 
 import android.os.Build
-import android.telecom.Call.Details.hasProperty
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.allOf
-import org.hamcrest.Matchers.hasProperty
-import org.hamcrest.Matchers.instanceOf
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStub
 import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStubMatchers.hasInteractionCount
 import uk.gov.onelogin.sharing.bluetooth.internal.central.ApiAwareBluetoothGattConnectorMatchers.hasCinnamonBunConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.central.ApiAwareBluetoothGattConnectorMatchers.hasDefaultConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.ApiAwareBluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.BluetoothGattConnectorImpl
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.CinnamonBunBluetoothGattConnector
 import kotlin.test.Test
 
 @RunWith(AndroidJUnit4::class)

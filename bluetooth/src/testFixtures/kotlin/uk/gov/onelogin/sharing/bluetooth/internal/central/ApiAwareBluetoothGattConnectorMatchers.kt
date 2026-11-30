@@ -4,7 +4,8 @@ import org.hamcrest.Description
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.instanceOf
 import org.hamcrest.TypeSafeMatcher
-import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.ApiAwareBluetoothGattConnector
 import kotlin.reflect.KClass
 
 object ApiAwareBluetoothGattConnectorMatchers {
