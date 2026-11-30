@@ -122,6 +122,17 @@ class BluetoothGattServerCallbackTest {
         )
     }
 
+    @Test
+    fun `onNotificationSent should emit notification sent event`() {
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+
+        assertEquals(1, fakeEmitter.events.size)
+
+        val event = fakeEmitter.events.single() as GattServerCallbackEvent.NotificationSent
+        assertEquals(DEVICE_ADDRESS, event.device.address)
+        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
+    }
+
     companion object {
         val FINAL_PART_MESSAGE = byteArrayOf(0x00, 0x33, 0x44, 0x55)
     }
