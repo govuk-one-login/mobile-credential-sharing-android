@@ -122,6 +122,8 @@ class HolderOrchestratorTest {
     private val scope = TestScope(mainDispatcherRule.testDispatcher)
     private val logger = MemorisedLogger()
     private val resetOrchestratorSessionLog = "Cleared Orchestrator holder session"
+    private val inactivityTimeoutAwaitingResolutionLog =
+        "Inactivity timeout awaiting verifier resolution; resolving as details shared"
     private val startSessionAfterCompletionLog =
         "Starting an Orchestrator holder session after completing the previous journey"
 
@@ -1920,6 +1922,70 @@ class HolderOrchestratorTest {
         assertThat(orchestrator.holderSessionState.value, isCancelled())
         assertEquals(1, terminator.terminateCalls)
         assertEquals(0, transport.stopCalls)
+    }
+
+    @Test
+    fun `inactivity timeout in AVR sends GATT End and resolves as Details shared`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val transport = FakePeripheralBluetoothTransport()
+            val terminator = FakeHolderSessionTerminator()
+            val orchestrator = createOrchestrator(
+                peripheralBluetoothTransport = transport,
+                holderCryptoService = FakeHolderCryptoService(),
+                holderSessionTerminator = terminator
+            )
+            backgroundScope.launch { orchestrator.holderSessionState.collect { } }
+            orchestrator.start()
+            advanceUntilIdle()
+
+            transport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
+            advanceUntilIdle()
+
+            transport.emitState(PeripheralBluetoothState.MessageReceived(byteArrayOf(1, 2, 3)))
+            advanceUntilIdle()
+
+            orchestrator.confirmConsent()
+            advanceUntilIdle()
+
+            assertThat(orchestrator.holderSessionState.value, isAwaitingVerifierResolution())
+
+            sessionTimer.onTimeout?.invoke()
+            advanceUntilIdle()
+
+            val state = orchestrator.holderSessionState.value
+            assert(state is HolderSessionState.Complete.Success)
+            assertEquals(
+                ResolutionPresentation(ResolutionResult.DetailsShared),
+                (state as HolderSessionState.Complete.Success).presentation
+            )
+            assertEquals(1, terminator.terminateCalls)
+            assert(inactivityTimeoutAwaitingResolutionLog in logger)
+        }
+
+    @Test
+    fun `inactivity timeout before the response is sent still cancels`() = runTest {
+        val transport = FakePeripheralBluetoothTransport()
+        val orchestrator = createOrchestrator(
+            peripheralBluetoothTransport = transport,
+            holderCryptoService = FakeHolderCryptoService()
+        )
+        backgroundScope.launch { orchestrator.holderSessionState.collect { } }
+        orchestrator.start()
+        advanceUntilIdle()
+
+        transport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
+        advanceUntilIdle()
+
+        transport.emitState(PeripheralBluetoothState.MessageReceived(byteArrayOf(1, 2, 3)))
+        advanceUntilIdle()
+
+        assertThat(orchestrator.holderSessionState.value, isAwaitingUserConsent())
+
+        sessionTimer.onTimeout?.invoke()
+        advanceUntilIdle()
+
+        assertThat(orchestrator.holderSessionState.value, isCancelled())
+        assert(inactivityTimeoutAwaitingResolutionLog !in logger)
     }
 
     @Test

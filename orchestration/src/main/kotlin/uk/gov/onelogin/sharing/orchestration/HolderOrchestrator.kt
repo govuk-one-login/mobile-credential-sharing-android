@@ -541,7 +541,7 @@ class HolderOrchestrator(
 
         when (state) {
             is PeripheralBluetoothState.Connected -> {
-                sessionTimer.start(INACTIVITY_TIMEOUT) { cancel() }
+                sessionTimer.start(INACTIVITY_TIMEOUT) { onInactivityTimeout() }
 
                 safeTransitionTo(HolderSessionState.ProcessingEstablishment())
                 appCoroutineScope.launch {
@@ -573,6 +573,15 @@ class HolderOrchestrator(
             is PeripheralBluetoothState.Ended -> handleSessionEnded(state)
 
             is PeripheralBluetoothState.MessageReceived -> handleMessageReceived(state.message)
+        }
+    }
+
+    private fun onInactivityTimeout() {
+        if (sessionFlow.value.currentState.value is HolderSessionState.AwaitingVerifierResolution) {
+            logger.debug(logTag, INACTIVITY_TIMEOUT_AWAITING_RESOLUTION)
+            resolveDetailsShared(notifyVerifier = true)
+        } else {
+            cancel()
         }
     }
 
@@ -1164,8 +1173,8 @@ class HolderOrchestrator(
     }
 
     /**
-     * Completes an approved journey once the Verifier has resolved it, or the user dismisses
-     * Details shared.
+     * Completes an approved journey once the Verifier has resolved it, the user dismisses
+     * Details shared, or the inactivity timeout fires while awaiting the verifier.
      *
      * Cleanup happens before the terminal state is published so "Details shared" (and its
      * dismissal) are only offered once nothing is left hanging.
@@ -1173,9 +1182,9 @@ class HolderOrchestrator(
      * ignored while stopping.
      *
      * @param notifyVerifier `true` when the Holder ends the session itself (the user dismisses
-     * Details shared before the Verifier resolves it): GATT End is sent before the transport stops.
-     * `false` when the verifier has already ended the session (status 20 or GATT End), so nothing
-     * to notify.
+     * Details shared, or the inactivity timeout fires, before the Verifier resolves it): GATT End
+     * is sent before the transport stops. false` when the verifier has already ended the session
+     * (status 20 or GATT End), so nothing to notify.
      */
     private fun resolveDetailsShared(notifyVerifier: Boolean = false) {
         safeTransitionTo(HolderSessionState.SendingTermination)
@@ -1238,6 +1247,8 @@ class HolderOrchestrator(
 
     private companion object {
         val INACTIVITY_TIMEOUT = 300.seconds
+        const val INACTIVITY_TIMEOUT_AWAITING_RESOLUTION =
+            "Inactivity timeout awaiting verifier resolution; resolving as details shared"
         const val UNKNOWN_ERROR = "Unknown error"
         const val PORTRAIT_POLICY_VIOLATION =
             "Policy violation: DeviceRequest does not request portrait attribute"
