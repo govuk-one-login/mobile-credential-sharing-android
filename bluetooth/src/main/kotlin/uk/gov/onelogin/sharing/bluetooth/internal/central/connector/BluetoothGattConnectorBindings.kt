@@ -6,13 +6,14 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
-import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnectorBinding
 
+/**
+ * Metro DI bindings for [BluetoothGattConnector].
+ */
 @BindingContainer
 @ContributesTo(AppScope::class)
 object BluetoothGattConnectorBindings {
     @Provides
-    @BluetoothGattConnectorBinding
     fun providesBluetoothGattConnector(
         context: Context
     ): BluetoothGattConnector = ApiAwareBluetoothGattConnector(
