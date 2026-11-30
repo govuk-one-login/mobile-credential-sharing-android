@@ -9,13 +9,27 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresPermission
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.binding
 import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnector
 import java.util.concurrent.Executor
 
-class ApiAwareBluetoothGattConnector(
-    private val cinnamonBun: BluetoothGattConnector,
-    private val default: BluetoothGattConnector
+@Named("ApiAwareBluetoothGattConnector")
+class ApiAwareBluetoothGattConnector internal constructor(
+    internal val cinnamonBun: BluetoothGattConnector,
+    internal val default: BluetoothGattConnector
 ) : BluetoothGattConnector {
+
+    constructor(
+        context: Context,
+        executor: Executor,
+    ) : this(
+        cinnamonBun = CinnamonBunBluetoothGattConnector(executor),
+        default = BluetoothGattConnectorImpl(context)
+    )
+
     /**
      * @throws SecurityException
      */

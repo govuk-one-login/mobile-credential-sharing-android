@@ -1,16 +1,21 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.central
 
 import android.os.Build
+import android.telecom.Call.Details.hasProperty
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.hasProperty
+import org.hamcrest.Matchers.instanceOf
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStub
 import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStubMatchers.hasInteractionCount
+import uk.gov.onelogin.sharing.bluetooth.internal.central.ApiAwareBluetoothGattConnectorMatchers.hasCinnamonBunConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.ApiAwareBluetoothGattConnectorMatchers.hasDefaultConnector
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 
 @RunWith(AndroidJUnit4::class)
 class ApiAwareBluetoothGattConnectorTest {
@@ -27,15 +32,31 @@ class ApiAwareBluetoothGattConnectorTest {
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
-    fun `Pre-Cinnamon bun devices use the default implementation`() = performJourney(
+    fun `Pre-Cinnamon bun devices interact with the default implementation`() = performJourney(
         defaultInteractionCount = 1
     )
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.CINNAMON_BUN])
-    fun `Cinnamon bun devices throw exceptions`() = performJourney(
+    fun `Cinnamon bun devices interact with a separate implementation`() = performJourney(
         cinnamonBunInteractionCount = 1
     )
+
+    @Test
+    fun `Secondary constructor decides implementation`() = runTest {
+        val secondary = ApiAwareBluetoothGattConnector(
+            context = mockk(relaxed = true),
+            executor = mockk(relaxed = true)
+        )
+
+        assertThat(
+            secondary,
+            allOf(
+                hasCinnamonBunConnector(CinnamonBunBluetoothGattConnector::class),
+                hasDefaultConnector(BluetoothGattConnectorImpl::class)
+            )
+        )
+    }
 
     private fun performJourney(
         cinnamonBunInteractionCount: Int = 0,

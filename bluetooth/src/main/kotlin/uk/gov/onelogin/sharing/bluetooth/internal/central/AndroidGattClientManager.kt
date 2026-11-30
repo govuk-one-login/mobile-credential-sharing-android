@@ -44,6 +44,7 @@ import uk.gov.onelogin.sharing.core.logger.LoggerException
 import uk.gov.onelogin.sharing.core.logger.logTag
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
+import java.util.concurrent.ScheduledThreadPoolExecutor
 
 const val INVALID_SERVICE = "Gatt Service does not have a state characteristic"
 
@@ -60,9 +61,9 @@ class AndroidGattClientManager(
     reassemblerFactory: MessageReassembler.Factory,
     maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
     private val connector: BluetoothGattConnector = ApiAwareBluetoothGattConnector(
-        cinnamonBun = BluetoothGattConnectorImpl(context),
-        default = BluetoothGattConnectorImpl(context)
-    )
+        context = context,
+        executor = { command -> command.run() }
+    ),
 ) : GattClientManager {
     private val _events = MutableSharedFlow<GattClientEvent>(
         extraBufferCapacity = 32
@@ -103,7 +104,7 @@ class AndroidGattClientManager(
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
-//    @Suppress("DEPRECATION")
+    //    @Suppress("DEPRECATION")
     override fun connect(device: BluetoothDevice, serviceUuid: UUID) {
         if (permissionChecker.checkPermissions(getBluetoothPermissions()).isNotEmpty()) {
             _events.tryEmit(
@@ -235,7 +236,7 @@ class AndroidGattClientManager(
 
         val clientEvent = when {
             event.status == BluetoothGatt.GATT_SUCCESS &&
-                event.newState == BluetoothGatt.STATE_CONNECTED -> {
+                    event.newState == BluetoothGatt.STATE_CONNECTED -> {
                 bluetoothGatt = event.gatt
 
                 bluetoothGatt?.discoverServices()
@@ -547,7 +548,7 @@ class AndroidGattClientManager(
             logger.debug(
                 logTag,
                 "Chunked 'Server2Client' characteristic update: " +
-                    "${value.drop(1).size} bytes received"
+                        "${value.drop(1).size} bytes received"
             )
             // don't emit a message event until the message is complete.
             null
