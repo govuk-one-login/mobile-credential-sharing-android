@@ -233,31 +233,39 @@ private fun handleHolderSessionFailure(
     navController: NavHostController,
     context: Context
 ) {
-    if ((state.sessionReason as? SessionErrorReason.UnrecoverableThrowable)
+    when {
+        (state.sessionReason as? SessionErrorReason.UnrecoverableThrowable)
             ?.exception is BluetoothDisconnectedException
-    ) {
-        navController.navigateToBluetoothConnectionErrorRoute(
-            errorTitle(
-                context,
-                BluetoothSessionError.BluetoothConnectionError
+        -> {
+            navController.navigateToBluetoothConnectionErrorRoute(
+                errorTitle(
+                    context,
+                    BluetoothSessionError.BluetoothConnectionError
+                )
             )
-        )
-    } else if (state.isUnrecoverableBluetoothPrerequisite()) {
-        navController.navigateToBleRestricted {
-            popUpTo<HolderRoutes> {
-                inclusive = true
+        }
+
+        state.isUnrecoverableBluetoothPrerequisite() -> {
+            navController.navigateToBleRestricted {
+                popUpTo<HolderRoutes> {
+                    inclusive = true
+                }
             }
         }
-    } else if (state.isReaderAuthenticationFailure()) {
-        navController.navigateToReaderAuthError {
-            popUpTo<HolderRoutes> {
-                inclusive = true
+
+        state.isReaderAuthenticationFailure() -> {
+            navController.navigateToReaderAuthError {
+                popUpTo<HolderRoutes> {
+                    inclusive = true
+                }
             }
         }
-    } else {
-        navController.navigateToGenericHolderError {
-            popUpTo<HolderRoutes> {
-                inclusive = true
+
+        else -> {
+            navController.navigateToGenericHolderError {
+                popUpTo<HolderRoutes> {
+                    inclusive = true
+                }
             }
         }
     }
