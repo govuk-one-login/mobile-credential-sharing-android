@@ -8,9 +8,9 @@ import android.bluetooth.BluetoothGattConnectionSettings
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
+import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
-import java.util.concurrent.Executor
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
 class CinnamonBunBluetoothGattConnector(

@@ -1,13 +1,11 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.central.connector
 
-import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.content.Context
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
-import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.Named
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +29,6 @@ class ApiAwareBluetoothGattConnector internal constructor(
     /**
      * @throws SecurityException
      */
-    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun connect(
         allowAutoConnection: Boolean,
         callback: BluetoothGattCallback,
