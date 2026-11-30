@@ -7,11 +7,10 @@ import org.hamcrest.TypeSafeMatcher
 
 object BluetoothGattConnectorStubMatchers {
     fun hasInteractionCount(expected: Int) = hasInteractionCount(equalTo(expected))
-    fun hasInteractionCount(
-        matcher: Matcher<Int>
-    ): Matcher<BluetoothGattConnectorStub> = TransformMatcher(matcher) {
-        it?.interactionCount
-    }
+    fun hasInteractionCount(matcher: Matcher<Int>): Matcher<BluetoothGattConnectorStub> =
+        TransformMatcher(matcher) {
+            it?.interactionCount
+        }
 
     private class TransformMatcher<T>(
         private val matcher: Matcher<T>,
@@ -23,9 +22,7 @@ object BluetoothGattConnectorStubMatchers {
             mismatchDescription: Description?
         ) = matcher.describeMismatch(transformer(item), mismatchDescription)
 
-        override fun matchesSafely(
-            item: BluetoothGattConnectorStub?)
-                : Boolean = matcher.matches(transformer(item))
-
+        override fun matchesSafely(item: BluetoothGattConnectorStub?): Boolean =
+            matcher.matches(transformer(item))
     }
 }

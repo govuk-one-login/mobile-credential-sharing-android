@@ -16,6 +16,6 @@ fun interface BluetoothGattConnector {
         allowAutoConnection: Boolean,
         callback: BluetoothGattCallback,
         device: BluetoothDevice,
-        transport: Int,
+        transport: Int
     ): BluetoothGatt?
 }

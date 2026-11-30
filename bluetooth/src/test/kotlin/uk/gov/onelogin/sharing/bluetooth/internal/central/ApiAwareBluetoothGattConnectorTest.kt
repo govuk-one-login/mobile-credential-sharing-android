@@ -3,6 +3,7 @@ package uk.gov.onelogin.sharing.bluetooth.internal.central
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.mockk
+import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.allOf
@@ -15,7 +16,6 @@ import uk.gov.onelogin.sharing.bluetooth.internal.central.ApiAwareBluetoothGattC
 import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.ApiAwareBluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.BluetoothGattConnectorImpl
 import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.CinnamonBunBluetoothGattConnector
-import kotlin.test.Test
 
 @RunWith(AndroidJUnit4::class)
 class ApiAwareBluetoothGattConnectorTest {
@@ -60,13 +60,13 @@ class ApiAwareBluetoothGattConnectorTest {
 
     private fun performJourney(
         cinnamonBunInteractionCount: Int = 0,
-        defaultInteractionCount: Int = 0,
+        defaultInteractionCount: Int = 0
     ) = runTest {
         connector.connect(
             mockk(relaxed = true),
             mockk(relaxed = true),
             mockk(relaxed = true),
-            mockk(relaxed = true),
+            mockk(relaxed = true)
         )
 
         assertThat(

@@ -8,12 +8,10 @@ import android.bluetooth.BluetoothGattConnectionSettings
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
-import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import java.util.concurrent.Executor
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
-class CinnamonBunBluetoothGattConnector(
-    private val executor: Executor
-) : BluetoothGattConnector {
+class CinnamonBunBluetoothGattConnector(private val executor: Executor) : BluetoothGattConnector {
     /**
      * @throws SecurityException
      */
@@ -23,13 +21,13 @@ class CinnamonBunBluetoothGattConnector(
         allowAutoConnection: Boolean,
         callback: BluetoothGattCallback,
         device: BluetoothDevice,
-        transport: Int,
+        transport: Int
     ): BluetoothGatt? = device.connectGatt(
-            BluetoothGattConnectionSettings.Builder()
-                .setTransport(transport)
-                .setAutoConnectEnabled(allowAutoConnection)
-                .build(),
-            executor,
-            callback,
-        )
+        BluetoothGattConnectionSettings.Builder()
+            .setTransport(transport)
+            .setAutoConnectEnabled(allowAutoConnection)
+            .build(),
+        executor,
+        callback
+    )
 }

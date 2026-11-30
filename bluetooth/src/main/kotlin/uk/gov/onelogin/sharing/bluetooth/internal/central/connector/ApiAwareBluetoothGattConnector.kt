@@ -9,8 +9,8 @@ import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.Named
-import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import java.util.concurrent.Executor
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
 @Named("ApiAwareBluetoothGattConnector")
 class ApiAwareBluetoothGattConnector internal constructor(
@@ -20,7 +20,7 @@ class ApiAwareBluetoothGattConnector internal constructor(
 
     @JvmOverloads constructor(
         context: Context,
-        executor: Executor = { command -> command.run() },
+        executor: Executor = { command -> command.run() }
     ) : this(
         cinnamonBun = CinnamonBunBluetoothGattConnector(executor),
         default = BluetoothGattConnectorImpl(context)
@@ -34,7 +34,7 @@ class ApiAwareBluetoothGattConnector internal constructor(
         allowAutoConnection: Boolean,
         callback: BluetoothGattCallback,
         device: BluetoothDevice,
-        transport: Int,
+        transport: Int
     ): BluetoothGatt? = when {
         isCinnamonBun -> cinnamonBun::connect
         else -> default::connect

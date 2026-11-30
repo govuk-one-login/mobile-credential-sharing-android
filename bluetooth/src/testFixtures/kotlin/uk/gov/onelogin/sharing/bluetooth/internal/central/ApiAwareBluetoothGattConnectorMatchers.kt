@@ -1,31 +1,29 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.central
 
+import kotlin.reflect.KClass
 import org.hamcrest.Description
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.instanceOf
 import org.hamcrest.TypeSafeMatcher
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.ApiAwareBluetoothGattConnector
-import kotlin.reflect.KClass
 
 object ApiAwareBluetoothGattConnectorMatchers {
 
-    fun <Connector : BluetoothGattConnector> hasCinnamonBunConnector(
-        klass: KClass<in Connector>
-    ) = hasCinnamonBunConnector(instanceOf(klass.java))
+    fun <Connector : BluetoothGattConnector> hasCinnamonBunConnector(klass: KClass<in Connector>) =
+        hasCinnamonBunConnector(instanceOf(klass.java))
 
     fun hasCinnamonBunConnector(
-        matcher: Matcher<in BluetoothGattConnector>,
+        matcher: Matcher<in BluetoothGattConnector>
     ): Matcher<in ApiAwareBluetoothGattConnector> = TransformMatcher(matcher) {
         it?.cinnamonBun
     }
 
-    fun <Connector : BluetoothGattConnector> hasDefaultConnector(
-        klass: KClass<in Connector>
-    ) = hasDefaultConnector(instanceOf(klass.java))
+    fun <Connector : BluetoothGattConnector> hasDefaultConnector(klass: KClass<in Connector>) =
+        hasDefaultConnector(instanceOf(klass.java))
 
     fun hasDefaultConnector(
-        matcher: Matcher<in BluetoothGattConnector>,
+        matcher: Matcher<in BluetoothGattConnector>
     ): Matcher<in ApiAwareBluetoothGattConnector> = TransformMatcher(matcher) {
         it?.default
     }
@@ -40,8 +38,7 @@ object ApiAwareBluetoothGattConnectorMatchers {
             mismatchDescription: Description?
         ) = matcher.describeMismatch(transformer(item), mismatchDescription)
 
-        override fun matchesSafely(
-            item: ApiAwareBluetoothGattConnector?
-        ): Boolean = matcher.matches(transformer(item))
+        override fun matchesSafely(item: ApiAwareBluetoothGattConnector?): Boolean =
+            matcher.matches(transformer(item))
     }
 }

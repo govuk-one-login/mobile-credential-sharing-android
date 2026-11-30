@@ -14,9 +14,8 @@ import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConn
 @ContributesTo(AppScope::class)
 object BluetoothGattConnectorBindings {
     @Provides
-    fun providesBluetoothGattConnector(
-        context: Context
-    ): BluetoothGattConnector = ApiAwareBluetoothGattConnector(
-        context = context,
-    )
+    fun providesBluetoothGattConnector(context: Context): BluetoothGattConnector =
+        ApiAwareBluetoothGattConnector(
+            context = context
+        )
 }

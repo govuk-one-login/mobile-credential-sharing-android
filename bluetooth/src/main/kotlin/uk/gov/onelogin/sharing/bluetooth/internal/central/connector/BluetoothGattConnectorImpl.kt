@@ -8,9 +8,7 @@ import android.content.Context
 import androidx.annotation.RequiresPermission
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
-class BluetoothGattConnectorImpl(
-    private val context: Context
-) : BluetoothGattConnector {
+class BluetoothGattConnectorImpl(private val context: Context) : BluetoothGattConnector {
     /**
      * @throws SecurityException
      */
@@ -20,7 +18,7 @@ class BluetoothGattConnectorImpl(
         allowAutoConnection: Boolean,
         callback: BluetoothGattCallback,
         device: BluetoothDevice,
-        transport: Int,
+        transport: Int
     ): BluetoothGatt? = device.connectGatt(
         context,
         allowAutoConnection,

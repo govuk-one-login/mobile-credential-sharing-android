@@ -20,10 +20,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.v3.Logger
-import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientError
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientEvent
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientManager
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.core.BLE_SEND_NOTIFICATION_DELAY
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_2_SERVER_UUID
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_CHARACTERISTIC_CONFIG_UUID
@@ -57,7 +57,7 @@ class AndroidGattClientManager(
     @param:ApplicationScope private val coroutineScope: CoroutineScope,
     reassemblerFactory: MessageReassembler.Factory,
     maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
-    private val connector: BluetoothGattConnector,
+    private val connector: BluetoothGattConnector
 ) : GattClientManager {
     private val _events = MutableSharedFlow<GattClientEvent>(
         extraBufferCapacity = 32
@@ -125,7 +125,7 @@ class AndroidGattClientManager(
                 allowAutoConnection = allowAutoConnection,
                 callback = callback,
                 device = device,
-                transport = transport,
+                transport = transport
             )
         } catch (e: SecurityException) {
             logger.error(logTag, "Security exception", e)
@@ -229,7 +229,7 @@ class AndroidGattClientManager(
 
         val clientEvent = when {
             event.status == BluetoothGatt.GATT_SUCCESS &&
-                    event.newState == BluetoothGatt.STATE_CONNECTED -> {
+                event.newState == BluetoothGatt.STATE_CONNECTED -> {
                 bluetoothGatt = event.gatt
 
                 bluetoothGatt?.discoverServices()
@@ -541,7 +541,7 @@ class AndroidGattClientManager(
             logger.debug(
                 logTag,
                 "Chunked 'Server2Client' characteristic update: " +
-                        "${value.drop(1).size} bytes received"
+                    "${value.drop(1).size} bytes received"
             )
             // don't emit a message event until the message is complete.
             null
