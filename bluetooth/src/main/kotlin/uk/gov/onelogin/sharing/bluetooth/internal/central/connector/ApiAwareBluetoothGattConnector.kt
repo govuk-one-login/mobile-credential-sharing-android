@@ -10,6 +10,8 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.Named
 import java.util.concurrent.Executor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
 @Named("ApiAwareBluetoothGattConnector")
@@ -20,7 +22,7 @@ class ApiAwareBluetoothGattConnector internal constructor(
 
     @JvmOverloads constructor(
         context: Context,
-        executor: Executor = { command -> command.run() }
+        executor: Executor = Dispatchers.IO.asExecutor()
     ) : this(
         cinnamonBun = CinnamonBunBluetoothGattConnector(executor),
         default = BluetoothGattConnectorImpl(context)
