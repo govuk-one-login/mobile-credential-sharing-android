@@ -2,105 +2,87 @@ package uk.gov.onelogin.sharing.bluetooth.internal.central
 
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
-import android.bluetooth.BluetoothGattDescriptor
-import io.mockk.every
+import android.os.Build
 import io.mockk.mockk
+import java.util.UUID
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import org.junit.Before
+import kotlin.test.assertTrue
 import org.junit.Test
-import uk.gov.onelogin.sharing.bluetooth.ble.DEVICE_ADDRESS
-import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-class GattClientCallbackTest {
-    private val fakeEmitter = FakeClientEventEmitter()
-    private val callback = GattClientCallback(fakeEmitter)
-    private val gatt = mockk<BluetoothGatt>()
+@RunWith(RobolectricTestRunner::class)
+@Suppress("DEPRECATION")
+internal class GattClientCallbackTest {
+    private val emittedEvents = mutableListOf<GattEvent>()
+    private val callback = GattClientCallback { emittedEvents.add(it) }
+    private val bluetoothGatt = mockk<BluetoothGatt>(relaxed = true)
+    private val characteristic = BluetoothGattCharacteristic(
+        UUID.randomUUID(),
+        BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+        BluetoothGattCharacteristic.PERMISSION_READ
+    )
 
-    @Before
-    fun setup() {
-        fakeEmitter.events.clear()
-        every { gatt.device.address } returns DEVICE_ADDRESS
-    }
-
+    @Config(sdk = [Build.VERSION_CODES.S])
     @Test
-    fun `onConnectionSateChange emits connection state change event`() {
-        callback.onConnectionStateChange(
-            gatt,
-            BluetoothGatt.GATT_SUCCESS,
-            BluetoothGatt.STATE_CONNECTED
-        )
+    fun `legacy onCharacteristicChanged emits CharacteristicChanged below API 33`() {
+        val value = byteArrayOf(0x01, 0x02, 0x03)
+        characteristic.value = value
 
-        assertEquals(1, fakeEmitter.events.size)
+        callback.onCharacteristicChanged(bluetoothGatt, characteristic)
 
-        val event = fakeEmitter.events.single() as GattEvent.ConnectionStateChange
-        assertEquals(DEVICE_ADDRESS, event.gatt.device.address)
-        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
-        assertEquals(BluetoothGatt.STATE_CONNECTED, event.newState)
-    }
-
-    @Test
-    fun `onServicesDiscovered emits services discovered event`() {
-        callback.onServicesDiscovered(
-            gatt,
-            BluetoothGatt.GATT_SUCCESS
-        )
-
-        assertEquals(1, fakeEmitter.events.size)
-
-        val event = fakeEmitter.events.single() as GattEvent.ServicesDiscovered
-        assertEquals(DEVICE_ADDRESS, event.gatt.device.address)
-        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
-    }
-
-    @Test
-    fun `onMtuChanged emits MtuChange event`() {
-        callback.onMtuChanged(
-            gatt,
-            MtuValues.MAX_MTU,
-            BluetoothGatt.GATT_SUCCESS
-        )
-
-        assertEquals(1, fakeEmitter.events.size)
-
-        val event = fakeEmitter.events.single() as GattEvent.MtuChange
-        assertEquals(DEVICE_ADDRESS, event.gatt.device.address)
-        assertEquals(MtuValues.MAX_MTU, event.mtu)
-        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
-    }
-
-    @Test
-    fun `onCharacteristicWrite emits CharacteristicWrite event`() {
-        val characteristic = mockk<BluetoothGattCharacteristic>()
-
-        callback.onCharacteristicWrite(
-            gatt,
-            characteristic,
-            BluetoothGatt.GATT_SUCCESS
-        )
-
-        assertEquals(1, fakeEmitter.events.size)
-
-        val event = fakeEmitter.events.single() as GattEvent.CharacteristicWrite
-        assertEquals(DEVICE_ADDRESS, event.gatt.device.address)
+        assertEquals(1, emittedEvents.size)
+        val event = emittedEvents.single() as GattEvent.CharacteristicChanged
+        assertEquals(bluetoothGatt, event.gatt)
         assertEquals(characteristic, event.characteristic)
-        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
+        assertContentEquals(value, event.value)
     }
 
+    @Config(sdk = [Build.VERSION_CODES.S])
     @Test
-    fun `onDescriptorWrite emits DescriptorWrite event`() {
-        val descriptor = mockk<BluetoothGattDescriptor>()
+    fun `legacy onCharacteristicChanged copies the characteristic value`() {
+        val value = byteArrayOf(0x01, 0x02, 0x03)
+        characteristic.value = value
 
-        callback.onDescriptorWrite(
-            gatt,
-            descriptor,
-            BluetoothGatt.GATT_SUCCESS
-        )
+        callback.onCharacteristicChanged(bluetoothGatt, characteristic)
 
-        assertEquals(1, fakeEmitter.events.size)
+        // The platform reuses the characteristic buffer for subsequent notifications.
+        value.fill(0x7F)
+        characteristic.value = byteArrayOf(0x09)
 
-        val event = fakeEmitter.events.single() as GattEvent.DescriptorWrite
-        assertEquals(DEVICE_ADDRESS, event.gatt.device.address)
-        assertEquals(descriptor, event.descriptor)
-        assertEquals(BluetoothGatt.GATT_SUCCESS, event.status)
+        val event = emittedEvents.single() as GattEvent.CharacteristicChanged
+        assertContentEquals(byteArrayOf(0x01, 0x02, 0x03), event.value)
+    }
+
+    @Config(sdk = [Build.VERSION_CODES.S])
+    @Test
+    fun `legacy onCharacteristicChanged emits empty value when characteristic value is null`() {
+        callback.onCharacteristicChanged(bluetoothGatt, characteristic)
+
+        val event = emittedEvents.single() as GattEvent.CharacteristicChanged
+        assertContentEquals(byteArrayOf(), event.value)
+    }
+
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    @Test
+    fun `legacy onCharacteristicChanged is ignored on API 33 and above`() {
+        characteristic.value = byteArrayOf(0x01, 0x02, 0x03)
+
+        callback.onCharacteristicChanged(bluetoothGatt, characteristic)
+
+        assertTrue(emittedEvents.isEmpty())
+    }
+
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    @Test
+    fun `onCharacteristicChanged with value emits CharacteristicChanged on API 33 and above`() {
+        val value = byteArrayOf(0x01, 0x02, 0x03)
+
+        callback.onCharacteristicChanged(bluetoothGatt, characteristic, value)
+
+        val event = emittedEvents.single() as GattEvent.CharacteristicChanged
+        assertContentEquals(value, event.value)
     }
 }

@@ -724,6 +724,46 @@ internal class AndroidGattClientManagerTest {
     }
 
     /**
+     * Below API 33 the framework only invokes the deprecated
+     * onCharacteristicChanged(gatt, characteristic) overload, with the value held in the
+     * (shared) characteristic buffer.
+     */
+    @Suppress("DEPRECATION")
+    @Config(sdk = [Build.VERSION_CODES.S])
+    @Test
+    fun `Reassembles chunked 'Server2Client' message delivered via legacy callback`() = runTest {
+        setupBluetoothGattService()
+        val serverToClientCharacteristic = BluetoothGattCharacteristic(
+            GattUuids.SERVER_2_CLIENT_UUID,
+            BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+            BluetoothGattCharacteristic.PERMISSION_READ
+        )
+
+        val expectedBytes = ByteArray(50) { it.toByte() }
+        val inputBytes = expectedBytes.toList().chunked(19).map { it.toByteArray() }
+
+        testEvents { callbackSlot ->
+            inputBytes.forEachIndexed { index, input ->
+                val prefixByte = if (index == inputBytes.lastIndex) LAST_PART else NON_LAST_PART
+                serverToClientCharacteristic.value = byteArrayOf(prefixByte) + input
+
+                callbackSlot.captured.onCharacteristicChanged(
+                    bluetoothGatt,
+                    serverToClientCharacteristic
+                )
+            }
+
+            assertEquals(
+                GattClientEvent.Message(
+                    uuid = GattUuids.SERVER_2_CLIENT_UUID,
+                    value = expectedBytes
+                ),
+                awaitItem()
+            )
+        }
+    }
+
+    /**
      * DCMAW-16908: AC2: Process a complete or final message packet (0x00)
      */
     @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
