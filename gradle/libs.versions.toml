@@ -1,8 +1,8 @@
 [versions]
 activityCompose = "1.13.0" # https://developer.android.com/jetpack/androidx/releases/activity#1.11.0
-agp = "9.5.2" # https://developer.android.com/build/releases/gradle-plugin
+agp = "9.5.3" # https://developer.android.com/build/releases/gradle-plugin
 androidx-browser = "1.10.0" # https://developer.android.com/jetpack/androidx/releases/browser
-androidx-camera = "1.6.1" # https://developer.android.com/jetpack/androidx/releases/camera
+androidx-camera = "1.7.0" # https://developer.android.com/jetpack/androidx/releases/camera
 androidx-compose-ui-test-junit4-accessibility = "1.12.1" #
 androidx-hilt = "1.4.0" # https://developer.android.com/jetpack/androidx/releases/hilt
 androidx-metrics = "1.0.0" # https://developer.android.com/jetpack/androidx/releases/metrics
@@ -27,10 +27,11 @@ junit = "4.13.2" # https://github.com/junit-team/junit4/releases
 kotlin = "2.4.21" # https://github.com/JetBrains/kotlin/releases
 kotlin-symbol-processing = "2.3.14" # https://github.com/google/ksp/releases ; update with 'kotlin'
 kotlinx-collections-immutable = "0.5.2" # https://github.com/Kotlin/kotlinx.collections.immutable/releases
-kotlinx-bytestring = "0.9.2"
-kotlinx-serialization = "1.12.0" # https://github.com/Kotlin/kotlinx.serialization/releases
+kotlinx-bytestring = "0.9.3"
+kotlinx-serialization = "1.13.0" # https://github.com/Kotlin/kotlinx.serialization/releases
 ktlint = "1.8.0" # https://github.com/pinterest/ktlint/releases/
 lifecycle = "2.10.0" # https://developer.android.com/jetpack/androidx/releases/lifecycle#2.9.4
+material3Adaptive = "1.1.0" #
 metro = "1.5.2"  # https://github.com/ZacSweers/Metro/releases
 mockk = "1.14.12" # https://github.com/mockk/mockk/releases
 org-hamcrest = "3.0" # https://github.com/hamcrest/JavaHamcrest/releases
@@ -38,7 +39,7 @@ robolectric = "4.18.1" # https://github.com/robolectric/robolectric/releases
 roborazzi = "1.79.0" # https://github.com/takahirom/roborazzi/releases
 composable-preview-scanner = "0.9.3" # https://github.com/sergio-sastre/ComposablePreviewScanner/releases
 sonarqube = "7.3.0.8198" # https://github.com/SonarSource/sonar-scanner-gradle/releases
-spotless = "8.11.0" # https://github.com/diffplug/spotless/releases?q=%22Gradle+Plugin%22
+spotless = "8.12.0" # https://github.com/diffplug/spotless/releases?q=%22Gradle+Plugin%22
 turbine = "1.2.1" # https://github.com/cashapp/turbine/releases
 uk-gov-logging = "1.0.2" # https://github.com/orgs/govuk-one-login/packages?repo_name=mobile-android-logging
 uk-gov-ui = "20.5.0" # https://github.com/govuk-one-login/mobile-android-ui/tags
@@ -77,6 +78,7 @@ androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtim
 androidx-lifecycle-runtime-testing = { module = "androidx.lifecycle:lifecycle-runtime-testing", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-material3 = { module = "androidx.compose.material3:material3" }
+androidx-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "material3Adaptive" }
 androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "androidx-metrics" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
 androidx-navigation-testing = { module = "androidx.navigation:navigation-testing", version.ref = "androidx-navigation" }
