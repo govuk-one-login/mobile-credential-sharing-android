@@ -20,7 +20,7 @@ class ApiAwareBluetoothGattConnector internal constructor(
 
     @JvmOverloads constructor(
         context: Context,
-        executor: Executor = Dispatchers.IO.asExecutor()
+        executor: Executor = Dispatchers.IO.limitedParallelism(1).asExecutor()
     ) : this(
         cinnamonBun = CinnamonBunBluetoothGattConnector(executor),
         default = BluetoothGattConnectorImpl(context)

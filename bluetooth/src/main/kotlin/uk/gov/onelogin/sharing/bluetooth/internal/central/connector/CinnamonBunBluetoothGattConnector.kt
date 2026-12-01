@@ -14,7 +14,7 @@ import kotlinx.coroutines.asExecutor
 import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 
 class CinnamonBunBluetoothGattConnector(
-    private val executor: Executor = Dispatchers.IO.asExecutor()
+    private val executor: Executor = Dispatchers.IO.limitedParallelism(1).asExecutor()
 ) : BluetoothGattConnector {
     /**
      * @throws SecurityException
