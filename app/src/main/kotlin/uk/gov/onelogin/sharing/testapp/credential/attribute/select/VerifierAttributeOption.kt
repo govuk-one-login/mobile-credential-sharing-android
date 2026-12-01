@@ -118,7 +118,7 @@ enum class VerifierAttributeOption(
         displayName = "Portrait (Invalid Namespace)",
         attributeGroup = AttributeGroup(
             attributes = mapOf(
-                MdlAttribute.Portrait to true,
+                MdlAttribute.Portrait to true
             )
         ),
         docRequestMode = DocRequestMode.INVALID_NAMESPACE
