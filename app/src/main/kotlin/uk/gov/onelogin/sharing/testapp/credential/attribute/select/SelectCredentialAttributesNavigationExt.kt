@@ -42,6 +42,10 @@ object SelectCredentialAttributesNavigationExt {
                                 DocumentType.Custom(
                                     "MULTI_UNTRUSTED_MISSING_PORTRAIT_VALID"
                                 )
+
+                            DocRequestMode.INVALID_NAMESPACE -> DocumentType.Custom(
+                                "org.iso.5.1"
+                            )
                         }
                         controller.navigateToTestAppVerifierJourney(
                             VerificationRequest.typed(

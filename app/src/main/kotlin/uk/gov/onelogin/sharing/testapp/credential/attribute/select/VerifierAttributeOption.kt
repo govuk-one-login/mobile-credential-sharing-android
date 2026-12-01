@@ -13,7 +13,8 @@ enum class DocRequestMode {
     SINGLE,
     MULTI_DOC_REQUEST,
     MULTI_CUSTOM_UK_AND_VALID,
-    MULTI_UNTRUSTED_MISSING_PORTRAIT_VALID
+    MULTI_UNTRUSTED_MISSING_PORTRAIT_VALID,
+    INVALID_NAMESPACE
 }
 
 enum class VerifierAttributeOption(
@@ -112,5 +113,14 @@ enum class VerifierAttributeOption(
                 MdlAttribute.AgeOver(AGE_18) to false
             )
         )
+    ),
+    PORTRAIT_INVALID_NAMESPACE(
+        displayName = "Portrait (Invalid Namespace)",
+        attributeGroup = AttributeGroup(
+            attributes = mapOf(
+                MdlAttribute.Portrait to true,
+            )
+        ),
+        docRequestMode = DocRequestMode.INVALID_NAMESPACE
     )
 }
