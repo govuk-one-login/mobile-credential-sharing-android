@@ -40,7 +40,6 @@ data object HolderRoutes {
             configureBleRestricted()
             configureBluetoothPermissionDenied()
             configureDeviceBleDenied()
-            configureHolderPresentQrScreen()
             configureHolderConsentScreen()
             configureLoadingScreen()
             configureBluetoothConnectionErrorRoute()
