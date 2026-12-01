@@ -38,8 +38,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uk.gov.logging.api.v3.MemorisedLogger
+import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStub
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientError
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientEvent
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.BluetoothGattConnectorImpl
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattWriter
 import uk.gov.onelogin.sharing.bluetooth.internal.core.LAST_PART
@@ -79,16 +82,17 @@ internal class AndroidGattClientManagerTest {
 
     private fun createManager(
         gattWriter: GattWriter = fakeGattWriter,
-        writeQueue: GattWriteQueue = fakeWriteQueue
+        writeQueue: GattWriteQueue = fakeWriteQueue,
+        connector: BluetoothGattConnector = BluetoothGattConnectorImpl(context)
     ) = AndroidGattClientManager(
-        context,
         fakePermissionChecker,
         fakeServiceValidator,
         gattWriter,
         logger,
         writeQueue,
         testScope,
-        MessageReassembler.Factory { max -> MessageReassembler(max, logger) }
+        MessageReassembler.Factory { max -> MessageReassembler(max, logger) },
+        connector = connector
     )
 
     @Before

@@ -3,10 +3,10 @@ package uk.gov.onelogin.sharing.bluetooth.internal.central
 import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
-import android.content.Context
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -23,6 +23,7 @@ import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientError
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientEvent
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientManager
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
 import uk.gov.onelogin.sharing.bluetooth.internal.core.BLE_SEND_NOTIFICATION_DELAY
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_2_SERVER_UUID
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.CLIENT_CHARACTERISTIC_CONFIG_UUID
@@ -48,7 +49,6 @@ const val INVALID_SERVICE = "Gatt Service does not have a state characteristic"
 @ContributesBinding(AppScope::class)
 @Suppress("TooManyFunctions", "LongParameterList")
 class AndroidGattClientManager(
-    private val context: Context,
     private val permissionChecker: PermissionChecker,
     private val serviceValidator: ServiceValidator,
     private val gattWriter: GattWriter,
@@ -56,7 +56,8 @@ class AndroidGattClientManager(
     private val writeQueue: GattWriteQueue,
     @param:ApplicationScope private val coroutineScope: CoroutineScope,
     reassemblerFactory: MessageReassembler.Factory,
-    private val maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE
+    maxReceiveBufferSize: Int = DEFAULT_MAX_RECEIVE_BUFFER_SIZE,
+    private val connector: BluetoothGattConnector
 ) : GattClientManager {
     private val _events = MutableSharedFlow<GattClientEvent>(
         extraBufferCapacity = 32
@@ -97,7 +98,6 @@ class AndroidGattClientManager(
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
-    @Suppress("DEPRECATION")
     override fun connect(device: BluetoothDevice, serviceUuid: UUID) {
         if (permissionChecker.checkPermissions(getBluetoothPermissions()).isNotEmpty()) {
             _events.tryEmit(
@@ -117,12 +117,15 @@ class AndroidGattClientManager(
         startSignalled.set(false)
         _events.tryEmit(GattClientEvent.Connecting)
 
+        val callback: BluetoothGattCallback = GattClientCallback(eventEmitter)
+        val allowAutoConnection = false
+        val transport = BluetoothDevice.TRANSPORT_LE
         bluetoothGatt = try {
-            device.connectGatt(
-                context,
-                false,
-                GattClientCallback(eventEmitter),
-                BluetoothDevice.TRANSPORT_LE
+            connector.connect(
+                allowAutoConnection = allowAutoConnection,
+                callback = callback,
+                device = device,
+                transport = transport
             )
         } catch (e: SecurityException) {
             logger.error(logTag, "Security exception", e)
