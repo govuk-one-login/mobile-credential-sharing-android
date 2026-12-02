@@ -252,4 +252,16 @@ class IacaContentCheckerCheckTest {
             checker.check(nonX509, mutableSetOf())
         }
     }
+
+    @Test
+    fun `Country codes must exist first within the subject principal DN`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,C=GB,ST=London",
+            keyPair = CertificateStubs.leafKeyPair,
+            issuerKeyPair = CertificateStubs.rootKeyPair,
+            issuer = rootDn
+        ).leaf().build()
+
+        checkerFor(cert).verifySubject(cert.subjectPrincipalDn, isLeaf = true)
+    }
 }

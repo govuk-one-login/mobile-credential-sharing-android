@@ -24,7 +24,7 @@ internal class IacaContentChecker(
             verifyLeafContent(x509)
         }
 
-        verifySubject(x509, isLeaf)
+        verifySubject(x509.subjectPrincipalDn, isLeaf)
         verifyChainConsistency(x509)
 
         unresolvedCritExts?.remove(OID_EKU)
@@ -54,9 +54,9 @@ internal class IacaContentChecker(
             )
         }
 
-        val rootDn = trustedRoot.getPrincipalDn()
+        val rootDn = trustedRoot.subjectPrincipalDn
         val rootState = extractAttribute(rootDn, ATTR_STATE) ?: return
-        val leafDn = leaf.getPrincipalDn()
+        val leafDn = leaf.subjectPrincipalDn
         val leafState = extractAttribute(leafDn, ATTR_STATE)
         if (leafState != rootState) {
             throw CertPathValidatorException(
@@ -65,14 +65,24 @@ internal class IacaContentChecker(
         }
     }
 
-    private fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
-        val dn = cert.getPrincipalDn()
-        val hasRequiredAttributes =
-            dn.contains("$ATTR_COUNTRY=") &&
-                    (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
+    internal fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
+        val dn = cert.subjectPrincipalDn
 
-        if (!hasRequiredAttributes) {
-            throw CertPathValidatorException("Subject must contain C and CN")
+        verifySubject(dn, isLeaf)
+    }
+
+    internal fun verifySubject(dn: String, isLeaf: Boolean) {
+        val dnParts = dn.split(",")
+
+        try {
+            mapOf(
+                "Missing country code" to dn.contains("$ATTR_COUNTRY="),
+                "Missing common name from branch" to (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
+            ).forEach { (description, validation) ->
+                check(validation) { description }
+            }
+        } catch (cause: IllegalStateException) {
+            throw CertPathValidatorException("Invalid subject", cause)
         }
     }
 
