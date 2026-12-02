@@ -4,6 +4,7 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
 import com.google.testing.junit.testparameterinjector.TestParameter
 import kotlin.test.Test
@@ -105,6 +106,47 @@ class FinishedVerifierJourneyScreenTest {
     }
 
     @Test
+    fun `Displays a valid portrait as an image`() = runTest(dispatcherRule.testDispatcher) {
+        response = responseWithPortrait(PortraitFixtures.PNG)
+
+        composeTestRule.run {
+            setContent {
+                Render()
+            }
+
+            assertPortraitIsDisplayed()
+            onNodeWithText("portrait: <${PortraitFixtures.PNG.size} bytes>").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `Falls back to text for a portrait that cannot be decoded`() =
+        runTest(dispatcherRule.testDispatcher) {
+            response = responseWithPortrait(PortraitFixtures.CORRUPT_PNG)
+
+            composeTestRule.run {
+                setContent {
+                    Render()
+                }
+
+                assertPortraitIsNotDisplayed()
+                assertAttributeIsDisplayed("portrait", "<${PortraitFixtures.CORRUPT_PNG.size} bytes>")
+            }
+        }
+
+    @Test
+    fun `Does not display a portrait when none is shared`() =
+        runTest(dispatcherRule.testDispatcher) {
+            composeTestRule.run {
+                setContent {
+                    Render()
+                }
+
+                assertPortraitIsNotDisplayed()
+            }
+        }
+
+    @Test
     fun `Skips attributes that cannot be decoded`() = runTest(dispatcherRule.testDispatcher) {
         composeTestRule.run {
             setContent {
@@ -115,6 +157,17 @@ class FinishedVerifierJourneyScreenTest {
             assertTextIsDisplayed(NAMESPACE)
         }
     }
+
+    private fun responseWithPortrait(portrait: ByteArray) = DeviceResponse(
+        documents = listOf(
+            DeviceResponseStub.document.copy(
+                issuerSigned = SharingIssuerSigned(
+                    nameSpaces = mapOf(NAMESPACE to listOf(encodeItem(1, "portrait", portrait))),
+                    issuerAuth = byteArrayOf(0x02)
+                )
+            )
+        )
+    )
 
     private fun encodeItem(digestId: Int, elementIdentifier: String, elementValue: Any): ByteArray {
         val item = CborMapper.default.writeValueAsBytes(

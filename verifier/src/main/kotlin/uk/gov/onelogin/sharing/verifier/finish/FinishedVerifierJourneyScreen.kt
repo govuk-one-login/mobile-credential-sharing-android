@@ -64,7 +64,13 @@ internal fun FinishedVerifierJourneyScreen(
             document.toDisplayedAttributes().forEach { (namespace, attributes) ->
                 Text(namespace)
                 attributes.forEach { attribute ->
-                    Text("${attribute.elementIdentifier}: ${attribute.value}")
+                    when (val value = attribute.value) {
+                        is DisplayedValue.Text ->
+                            Text("${attribute.elementIdentifier}: ${value.text}")
+
+                        is DisplayedValue.Image ->
+                            PortraitImage(attribute.elementIdentifier, value)
+                    }
                 }
             }
         }

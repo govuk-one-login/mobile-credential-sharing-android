@@ -2,6 +2,7 @@ package uk.gov.onelogin.sharing.verifier.finish
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
@@ -27,6 +28,13 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
     fun assertAttributeIsDisplayed(elementIdentifier: String, value: String) =
         assertTextIsDisplayed("$elementIdentifier: $value")
 
+    fun assertPortraitIsDisplayed() = onNodeWithContentDescription(PORTRAIT_DESCRIPTION)
+        .assertExists()
+        .assertIsDisplayed()
+
+    fun assertPortraitIsNotDisplayed() =
+        onNodeWithContentDescription(PORTRAIT_DESCRIPTION).assertDoesNotExist()
+
     fun assertTextIsDisplayed(text: String) = onNodeWithText(text)
         .assertExists()
         .assertIsDisplayed()
@@ -40,5 +48,9 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
     fun updateHasExitedJourney(hasExitedJourney: Boolean = true) {
         this.hasExitedJourney = hasExitedJourney
         this.hasExitedJourneyCount++
+    }
+
+    private companion object {
+        const val PORTRAIT_DESCRIPTION = "Portrait"
     }
 }

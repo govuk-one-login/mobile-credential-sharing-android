@@ -8,7 +8,23 @@ import uk.gov.onelogin.sharing.verification.format.document.VerifiableDocument
 /**
  * A single decoded IssuerSignedItem, formatted for display.
  */
-internal data class DisplayedAttribute(val elementIdentifier: String, val value: String)
+internal data class DisplayedAttribute(val elementIdentifier: String, val value: DisplayedValue)
+
+/**
+ * The value of a [DisplayedAttribute]: either text, or image bytes that should be rendered.
+ */
+internal sealed interface DisplayedValue {
+    data class Text(val text: String) : DisplayedValue
+
+    class Image(val bytes: ByteArray) : DisplayedValue {
+        override fun equals(other: Any?): Boolean =
+            this === other || (other is Image && bytes.contentEquals(other.bytes))
+
+        override fun hashCode(): Int = bytes.contentHashCode()
+
+        override fun toString(): String = "Image(${bytes.size} bytes)"
+    }
+}
 
 /**
  * Decodes the Tag 24 encoded IssuerSignedItemBytes of this document into displayable
@@ -22,20 +38,28 @@ internal fun VerifiableDocument.toDisplayedAttributes(): Map<String, List<Displa
 private fun decodeIssuerSignedItem(itemBytes: ByteArray): DisplayedAttribute? = try {
     val inner = CborMapper.default.readValue(itemBytes, EmbeddedCbor::class.java).encoded
     val item = CborMapper.default.readTree(inner)
+    val elementIdentifier = item.get(ELEMENT_IDENTIFIER).asText()
     DisplayedAttribute(
-        elementIdentifier = item.get(ELEMENT_IDENTIFIER).asText(),
-        value = item.get(ELEMENT_VALUE).toDisplayValue()
+        elementIdentifier = elementIdentifier,
+        value = item.get(ELEMENT_VALUE).toDisplayValue(elementIdentifier)
     )
 } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
     null
 }
 
-private fun JsonNode?.toDisplayValue(): String = when {
-    this == null || isNull -> ""
-    isBinary -> "<${binaryValue().size} bytes>"
-    isValueNode -> asText()
-    else -> toString()
+private fun JsonNode?.toDisplayValue(elementIdentifier: String): DisplayedValue = when {
+    this == null || isNull -> DisplayedValue.Text("")
+    isBinary -> binaryValue().let { bytes ->
+        if (elementIdentifier == PORTRAIT && PortraitImageValidator.isSupportedImage(bytes)) {
+            DisplayedValue.Image(bytes)
+        } else {
+            DisplayedValue.Text("<${bytes.size} bytes>")
+        }
+    }
+    isValueNode -> DisplayedValue.Text(asText())
+    else -> DisplayedValue.Text(toString())
 }
 
 private const val ELEMENT_IDENTIFIER = "elementIdentifier"
 private const val ELEMENT_VALUE = "elementValue"
+private const val PORTRAIT = "portrait"
