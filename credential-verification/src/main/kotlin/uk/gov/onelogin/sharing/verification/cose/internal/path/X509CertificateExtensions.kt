@@ -1,9 +1,8 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
 import java.security.cert.X509Certificate
-
-internal const val DN_FORMAT = "RFC2253"
+import javax.security.auth.x500.X500Principal
 
 internal val X509Certificate.subjectPrincipalDn get() = subjectX500Principal.getName(
-    DN_FORMAT
+    X500Principal.RFC2253
 )

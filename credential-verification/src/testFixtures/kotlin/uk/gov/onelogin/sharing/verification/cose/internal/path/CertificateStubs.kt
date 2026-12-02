@@ -20,9 +20,9 @@ object CertificateStubs {
     val untrustedRootKeyPair: KeyPair = generateKeyPair()
     val wrongKeyPair: KeyPair = generateKeyPair()
 
-    private const val ROOT_DN = "CN=Root,C=GB,ST=London"
-    private const val INTERMEDIATE_DN = "CN=Intermediate,C=GB,ST=London"
-    private const val LEAF_DN = "CN=Leaf,C=GB,ST=London"
+    private const val ROOT_DN = "C=GB,CN=Root,ST=London"
+    private const val INTERMEDIATE_DN = "C=GB,CN=Intermediate,ST=London"
+    private const val LEAF_DN = "C=GB,CN=Leaf,ST=London"
 
     // Valid certificates
     val rootCa: X509Certificate = TestCertificateGenerator(

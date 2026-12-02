@@ -29,7 +29,10 @@ sealed class CoseVerificationFailure(
     data object ExpiredCertificate : CoseVerificationFailure()
 
     /** The certificate does not match the required profile (e.g., Issuer vs Reader). */
-    data class CertificateProfileViolation(val reason: CertificateProfileReason) :
+    data class CertificateProfileViolation(
+        val reason: CertificateProfileReason,
+        override val cause: Throwable? = null,
+    ) :
         CoseVerificationFailure()
 }
 

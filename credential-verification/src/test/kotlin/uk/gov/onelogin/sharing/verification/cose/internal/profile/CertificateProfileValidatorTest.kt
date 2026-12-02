@@ -12,6 +12,8 @@ import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.intermediateKeyPair
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.leafKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
 import kotlin.test.assertFailsWith
 
@@ -374,8 +376,24 @@ class CertificateProfileValidatorTest {
         assertThat(violation.reason, equalTo(CertificateProfileReason.CROSS_PURPOSE_REJECTION))
     }
 
-    private companion object {
-        const val READER_AUTH_EKU = "1.0.18013.5.1.6"
-        const val ISSUER_AUTH_EKU = "1.0.18013.5.1.2"
+    @Test
+    fun `something`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,C=GB,ST=London",
+            keyPair = leafKeyPair,
+            issuerKeyPair = intermediateKeyPair,
+            issuer = "C=GB,CN=Intermediate,ST=London"
+        ).leaf().build()
+        val result = validator.validate(
+            listOf(cert, CertificateStubs.rootCa),
+            CertificatePurpose.ISSUER_AUTH
+        )
+
+        assertThat(result, equalTo(cert))
     }
+
+private companion object {
+    const val READER_AUTH_EKU = "1.0.18013.5.1.6"
+    const val ISSUER_AUTH_EKU = "1.0.18013.5.1.2"
+}
 }
