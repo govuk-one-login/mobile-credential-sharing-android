@@ -23,7 +23,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.collections.immutable.toPersistentList
+import uk.gov.android.ui.componentsv2.button.ButtonIcon
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
+import uk.gov.android.ui.componentsv2.button.ExternalDestination
 import uk.gov.android.ui.componentsv2.button.GdsButton
 import uk.gov.android.ui.componentsv2.heading.GdsHeading
 import uk.gov.android.ui.componentsv2.heading.GdsHeadingAlignment
@@ -113,7 +115,7 @@ internal fun BluetoothPermissionSettingsContent(
                 image = ImageVector.vectorResource(ErrorScreenIcon.ErrorIcon.icon),
                 contentDescription = stringResource(ErrorScreenIcon.ErrorIcon.description),
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(horizontal = horizontalPadding),
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -163,7 +165,8 @@ internal fun BluetoothPermissionSettingsContent(
                 ),
                 buttonType = ButtonTypeV2.Primary(),
                 onClick = onGoToSettings,
-                modifier = Modifier.fillMaxSize()
+                icon = ButtonIcon.opensExternalDestination(ExternalDestination.Settings),
+                modifier = Modifier.fillMaxWidth()
             )
         },
         secondaryButton = {
@@ -171,7 +174,7 @@ internal fun BluetoothPermissionSettingsContent(
                 text = stringResource(R.string.holder_bluetooth_permission_settings_cancel_button),
                 buttonType = ButtonTypeV2.Secondary(),
                 onClick = onCancel,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxWidth()
             )
         }
     )

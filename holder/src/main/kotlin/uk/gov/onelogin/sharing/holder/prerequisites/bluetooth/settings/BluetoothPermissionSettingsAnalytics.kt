@@ -10,6 +10,6 @@ internal object BluetoothPermissionSettingsAnalytics {
         id = "9b4d6c72-2af5-4f9a-aadd-e9ac3ad1ccb8"
     )
 
-    internal fun AnalyticsLogger.goToPhoneSettingsButton(text: String) = buttonEvent(text = text)
+    internal fun AnalyticsLogger.goToPhoneSettingsButton(text: String) = buttonEvent(text)
     internal fun AnalyticsLogger.cancelAndGoBackToDocumentsButton(text: String) = buttonEvent(text)
 }

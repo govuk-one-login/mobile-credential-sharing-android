@@ -48,7 +48,7 @@ class BluetoothPermissionSettingsViewModel(
      * previous screen will have already performed checks that route here.
      */
     fun onScreenResumed(): Job? = if (paused.getAndSet(false)) {
-        viewModelScope.launch {
+        viewModelScope.launch(dispatcher) {
             (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
                 ?.onComplete()
         }
