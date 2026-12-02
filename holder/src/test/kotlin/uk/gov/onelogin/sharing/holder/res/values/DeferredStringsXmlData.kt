@@ -72,6 +72,26 @@ enum class DeferredStringsXmlData(
         defersTo = R.string.sharing_is_currently_unavailable,
         resourceId = R.string.holder_generic_error_title
     ),
+    HOLDER_DEVICE_BLE_DENIED_TITLE(
+        defersTo = R.string.bluetooth_is_turned_off,
+        resourceId = R.string.holder_device_ble_denied_title
+    ),
+    HOLDER_DEVICE_BLE_DENIED_BODY_1(
+        defersTo = R.string.to_be_able_to_share_turn_on_bluetooth,
+        resourceId = R.string.holder_device_ble_denied_body_1
+    ),
+    HOLDER_DEVICE_BLE_DENIED_BODY_2(
+        defersTo = R.string.use_qr_code_to_connect_next,
+        resourceId = R.string.holder_device_ble_denied_body_2
+    ),
+    HOLDER_DEVICE_BLE_DENIED_TURN_ON_BUTTON(
+        defersTo = R.string.turn_on_bluetooth,
+        resourceId = R.string.holder_device_ble_denied_turn_on_button
+    ),
+    HOLDER_DEVICE_BLE_DENIED_CANCEL_BUTTON(
+        defersTo = R.string.cancel_and_go_back_to_documents,
+        resourceId = R.string.holder_device_ble_denied_cancel_button
+    ),
     HOLDER_PREREQUISITES_NOT_STARTED(
         defersTo = R.string.checking_journey_requirements,
         resourceId = R.string.holder_prerequisites_not_started
@@ -103,6 +123,26 @@ enum class DeferredStringsXmlData(
     HOLDER_TURN_ON_BLUETOOTH_BUTTON(
         defersTo = R.string.turn_on_bluetooth,
         resourceId = R.string.holder_turn_on_bluetooth_button
+    ),
+    HOLDER_WELCOME_HEADING(
+        defersTo = R.string.find_out_which_details_to_share,
+        resourceId = R.string.holder_qr_code_heading
+    ),
+    HOLDER_WELCOME_BODY_1(
+        defersTo = R.string.show_qr_code_person_doing_check,
+        resourceId = R.string.holder_qr_code_body_1
+    ),
+    HOLDER_WELCOME_BODY_2(
+        defersTo = R.string.qr_code_lets_them_send_list_of_details,
+        resourceId = R.string.holder_qr_code_body_2
+    ),
+    HOLDER_WELCOME_BODY_3(
+        defersTo = R.string.review_list_before_agreeing_to_share,
+        resourceId = R.string.holder_qr_code_body_3
+    ),
+    HOLDER_WELCOME_QR_CODE_ALT_TEXT(
+        defersTo = R.string.qr_code_to_get_list_of_details,
+        resourceId = R.string.holder_qr_code_alt_text
     ),
     HOLDER_STOP_CHECK_DIALOG_TITLE(
         defersTo = R.string.stop_check_dialog_title,

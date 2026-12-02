@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
+import android.os.Build
 
 internal class GattClientCallback(private val gattEventEmitter: GattClientEventEmitter) :
     BluetoothGattCallback() {
@@ -63,6 +64,22 @@ internal class GattClientCallback(private val gattEventEmitter: GattClientEventE
                 value = value
             )
         )
+    }
+
+    /**
+     * Pre-API 33 the framework only invokes this overload, so notifications would otherwise be
+     * dropped on API 29-32. On API 33+ the framework calls the overload above instead.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onCharacteristicChanged(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val value = characteristic.value?.copyOf() ?: byteArrayOf()
+            onCharacteristicChanged(gatt, characteristic, value)
+        }
     }
 
     override fun onDescriptorWrite(

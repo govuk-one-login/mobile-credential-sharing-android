@@ -11,8 +11,9 @@ import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedRoute
-import uk.gov.onelogin.sharing.holder.presentation.HolderPresentQrRoute
+import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 
 class HolderRouteParameters : TestParametersValuesProvider() {
     private val inputs = listOf<Triple<String, Any, TestNavHostController.() -> Boolean>>(
@@ -47,13 +48,23 @@ class HolderRouteParameters : TestParametersValuesProvider() {
             )
         },
         Triple(
-            "Holder present QR route",
-            HolderPresentQrRoute
+            "Holder device Bluetooth enable denied",
+            DeviceBleDeniedRoute
         ) {
-            instanceOf<HolderPresentQrRoute>(
-                HolderPresentQrRoute::class.java
+            instanceOf<DeviceBleDeniedRoute>(
+                DeviceBleDeniedRoute::class.java
             ).matches(
-                currentBackStackEntry?.toRoute<HolderPresentQrRoute>()
+                currentBackStackEntry?.toRoute<DeviceBleDeniedRoute>()
+            )
+        },
+        Triple(
+            "Holder present QR route",
+            QrCodeRoute
+        ) {
+            instanceOf<QrCodeRoute>(
+                QrCodeRoute::class.java
+            ).matches(
+                currentBackStackEntry?.toRoute<QrCodeRoute>()
             )
         },
         Triple(

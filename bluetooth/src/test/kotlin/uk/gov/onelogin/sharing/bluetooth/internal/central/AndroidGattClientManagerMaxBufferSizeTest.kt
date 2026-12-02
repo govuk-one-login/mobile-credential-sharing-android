@@ -27,8 +27,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uk.gov.logging.api.v3.MemorisedLogger
+import uk.gov.onelogin.sharing.bluetooth.api.central.BluetoothGattConnectorStub
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientError
 import uk.gov.onelogin.sharing.bluetooth.api.central.GattClientEvent
+import uk.gov.onelogin.sharing.bluetooth.api.central.connector.BluetoothGattConnector
+import uk.gov.onelogin.sharing.bluetooth.internal.central.connector.BluetoothGattConnectorImpl
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids
 import uk.gov.onelogin.sharing.bluetooth.internal.core.LAST_PART
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MessageReassembler
@@ -163,7 +166,6 @@ internal class AndroidGattClientManagerMaxBufferSizeTest {
         runTest {
             val failingGattWriter = FakeGattWriter(success = false)
             manager = AndroidGattClientManager(
-                context,
                 fakePermissionChecker,
                 fakeServiceValidator,
                 failingGattWriter,
@@ -171,7 +173,8 @@ internal class AndroidGattClientManagerMaxBufferSizeTest {
                 fakeWriteQueue,
                 testScope,
                 { max -> MessageReassembler(max, logger) },
-                maxReceiveBufferSize = 100
+                maxReceiveBufferSize = 100,
+                connector = BluetoothGattConnectorImpl(context)
             )
 
             manager.events.test {
@@ -280,9 +283,11 @@ internal class AndroidGattClientManagerMaxBufferSizeTest {
         }
     }
 
-    private fun createManager(maxReceiveBufferSize: Int = 100) {
+    private fun createManager(
+        maxReceiveBufferSize: Int = 100,
+        connector: BluetoothGattConnector = BluetoothGattConnectorImpl(context)
+    ) {
         manager = AndroidGattClientManager(
-            context,
             fakePermissionChecker,
             fakeServiceValidator,
             fakeGattWriter,
@@ -290,7 +295,8 @@ internal class AndroidGattClientManagerMaxBufferSizeTest {
             fakeWriteQueue,
             testScope,
             MessageReassembler.Factory { max -> MessageReassembler(max, logger) },
-            maxReceiveBufferSize = maxReceiveBufferSize
+            maxReceiveBufferSize = maxReceiveBufferSize,
+            connector = connector
         )
     }
 

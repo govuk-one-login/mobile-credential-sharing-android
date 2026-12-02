@@ -29,6 +29,8 @@ object HolderSessionStateStubs {
     val preflightBluetoothPermissionDenied: HolderSessionState.Preflight = preflightWithBluetooth(
         BluetoothState.PermissionNotGranted
     )
+    val preflightBluetoothEnableDenied: HolderSessionState.Preflight =
+        preflightWithoutBluetooth.copy(enableBluetoothDenied = true)
     val successStub: HolderSessionState = HolderSessionState.Complete.Success()
 
     val consentPresentationStub: ConsentPresentation = ConsentPresentation(
@@ -41,4 +43,18 @@ object HolderSessionStateStubs {
         request = deviceRequestStub,
         presentation = consentPresentationStub
     )
+
+    val engagementPresentationStub: EngagementPresentation = EngagementPresentation(
+        qrPayload = "QR code",
+        cancelRequiresConfirmation = false
+    )
+
+    val hiddenEngagementPresentationStub: EngagementPresentation =
+        engagementPresentationStub.withoutQr()
+
+    val presentingEngagementStub: HolderSessionState =
+        HolderSessionState.PresentingEngagement(engagementPresentationStub)
+
+    val presentingHiddenEngagementStub: HolderSessionState =
+        HolderSessionState.PresentingEngagement(hiddenEngagementPresentationStub)
 }

@@ -38,8 +38,11 @@ import uk.gov.onelogin.sharing.holder.HolderStateToNavigationRoute
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.NonStartedHolderSessionStates
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
+import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
+import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
 
@@ -84,7 +87,7 @@ class ShareCredentialTest {
     @UiThreadTest
     fun `Close button exists for incomplete journeys`(
         @TestParameter state: HolderSessionState = namedTestValues(
-            "Presenting QR code" to HolderSessionState.PresentingEngagement(""),
+            "Presenting QR code" to HolderSessionStateStubs.presentingEngagementStub,
             "Preflight (Bluetooth off)" to HolderSessionState.Preflight(emptyList())
         )
     ) = runTest {
@@ -99,6 +102,30 @@ class ShareCredentialTest {
             setContent { ShareCredential(component = presenter) }
             waitForIdle()
             onNodeWithContentDescription("Close").assertExists()
+        }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Close button is hidden on the device Bluetooth denied screen`() = runTest {
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = FakeOrchestrator(
+                initialHolderState = MutableStateFlow(
+                    HolderSessionState.Preflight(
+                        missingPrerequisites = listOf(
+                            MissingPrerequisites.Bluetooth(BluetoothState.PoweredOff)
+                        ),
+                        enableBluetoothDenied = true
+                    )
+                )
+            )
+        )
+
+        composeTestRule.run {
+            setContent { ShareCredential(component = presenter) }
+            waitForIdle()
+            onNodeWithContentDescription("Close").assertDoesNotExist()
         }
     }
 
@@ -189,7 +216,7 @@ class ShareCredentialTest {
     @UiThreadTest
     fun `Close button cancels the journey for certain states`(
         @TestParameter state: HolderSessionState = namedTestValues(
-            "Presenting QR code" to HolderSessionState.PresentingEngagement(""),
+            "Presenting QR code" to HolderSessionStateStubs.presentingEngagementStub,
             "Preflight (Bluetooth off)" to HolderSessionState.Preflight(emptyList())
         )
     ) = runTest {
@@ -265,7 +292,7 @@ class ShareCredentialTest {
     fun `Close button sends a button analytics event`(
         @TestParameter state: HolderSessionState = namedTestValues(
             "Preflight" to HolderSessionState.Preflight(emptyList()),
-            "Presenting QR code" to HolderSessionState.PresentingEngagement("")
+            "Presenting QR code" to HolderSessionStateStubs.presentingEngagementStub
         )
     ) = runTest {
         val presenter = FakeCredentialPresenter(

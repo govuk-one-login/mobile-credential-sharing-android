@@ -17,9 +17,10 @@ import uk.gov.onelogin.sharing.holder.loading.LoadingRoute
 import uk.gov.onelogin.sharing.holder.loading.LoadingScreenType
 import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothRoute
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedRoute
-import uk.gov.onelogin.sharing.holder.presentation.HolderPresentQrRoute
+import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessRoute
 import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -86,6 +87,16 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 )
             },
             Triple(
+                "'Preflight (Bluetooth enable denied)' -> DeviceBleDeniedRoute",
+                HolderSessionStateStubs.preflightBluetoothEnableDenied
+            ) {
+                instanceOf<DeviceBleDeniedRoute>(
+                    DeviceBleDeniedRoute::class.java
+                ).matches(
+                    currentBackStackEntry?.toRoute<DeviceBleDeniedRoute>()
+                )
+            },
+            Triple(
                 "'AwaitingUserConsent' -> AwaitingUserConsent",
                 HolderSessionStateStubs.awaitingUserConsentStub
             ) {
@@ -96,13 +107,13 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 )
             },
             Triple(
-                "'PresentingEngagement' -> HolderPresentQrRoute",
-                HolderSessionState.PresentingEngagement("")
+                "'PresentingEngagement' -> QrCodeRoute",
+                HolderSessionStateStubs.presentingEngagementStub
             ) {
-                instanceOf<HolderPresentQrRoute>(
-                    HolderPresentQrRoute::class.java
+                instanceOf<QrCodeRoute>(
+                    QrCodeRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<HolderPresentQrRoute>()
+                    currentBackStackEntry?.toRoute<QrCodeRoute>()
                 )
             },
             Triple(
