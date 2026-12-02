@@ -1,11 +1,11 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
-import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
-import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 import java.security.KeyPairGenerator
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 
 /**
  * Supplies [UnsupportedAlgorithmCase]s for `@TestParameter`.

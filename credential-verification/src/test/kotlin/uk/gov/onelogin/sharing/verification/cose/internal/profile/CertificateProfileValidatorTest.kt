@@ -4,6 +4,7 @@ import com.google.testing.junit.testparameterinjector.KotlinTestParameters.named
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.util.Date
+import kotlin.test.assertFailsWith
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertThrows
@@ -17,7 +18,6 @@ import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.intermediateKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.leafKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
-import kotlin.test.assertFailsWith
 
 @RunWith(TestParameterInjector::class)
 class CertificateProfileValidatorTest {
@@ -239,7 +239,7 @@ class CertificateProfileValidatorTest {
     fun `Country of origin doesn't matter`(
         @TestParameter countryCode: String = namedTestValues(
             "UK country code" to "GB",
-            "Valid non-UK country code" to "US",
+            "Valid non-UK country code" to "US"
         )
     ) {
         val cert = TestCertificateGenerator(

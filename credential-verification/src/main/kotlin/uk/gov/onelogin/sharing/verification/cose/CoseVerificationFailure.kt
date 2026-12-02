@@ -31,9 +31,8 @@ sealed class CoseVerificationFailure(
     /** The certificate does not match the required profile (e.g., Issuer vs Reader). */
     data class CertificateProfileViolation(
         val reason: CertificateProfileReason,
-        override val cause: Throwable? = null,
-    ) :
-        CoseVerificationFailure()
+        override val cause: Throwable? = null
+    ) : CoseVerificationFailure()
 }
 
 /**

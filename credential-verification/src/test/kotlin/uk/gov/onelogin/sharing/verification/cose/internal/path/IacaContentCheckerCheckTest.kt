@@ -4,17 +4,17 @@ import com.google.testing.junit.testparameterinjector.KotlinTestParameters.named
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.mockk
-import org.hamcrest.MatcherAssert.assertThat
-import org.hamcrest.Matchers.equalTo
 import java.security.cert.CertPathValidatorException
 import java.security.cert.Certificate
 import java.util.Date
+import kotlin.test.assertFailsWith
+import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.equalTo
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
-import kotlin.test.assertFailsWith
 
 @RunWith(TestParameterInjector::class)
 class IacaContentCheckerCheckTest {
@@ -112,7 +112,7 @@ class IacaContentCheckerCheckTest {
     fun `Country of origin doesn't matter`(
         @TestParameter countryCode: String = namedTestValues(
             "UK country code" to "GB",
-            "Valid non-UK country code" to "US",
+            "Valid non-UK country code" to "US"
         )
     ) {
         val leaf = TestCertificateGenerator(

@@ -1,10 +1,10 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
-import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
-import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 import java.math.BigInteger
 import java.security.cert.X509Certificate
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 
 data class StructureCase(
     val description: String,

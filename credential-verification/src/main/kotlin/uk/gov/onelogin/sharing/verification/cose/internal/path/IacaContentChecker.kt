@@ -1,12 +1,12 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute.Companion.attributesFromDer
 import java.security.cert.CertPathValidatorException
 import java.security.cert.Certificate
 import java.security.cert.PKIXCertPathChecker
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute.Companion.attributesFromDer
 
 /**
  * Is this used? It's only instantiated in the tests...
@@ -39,9 +39,9 @@ internal class IacaContentChecker(
         val isCritical = OID_EKU in (leaf.criticalExtensionOIDs ?: emptySet())
         val ekuOids = leaf.extendedKeyUsage?.toSet()
         val isValid = isCritical &&
-                ekuOids != null &&
-                OID_MDL_DS in ekuOids &&
-                ekuOids.all { it in ALLOWED_EKU_OIDS }
+            ekuOids != null &&
+            OID_MDL_DS in ekuOids &&
+            ekuOids.all { it in ALLOWED_EKU_OIDS }
 
         if (!isValid) {
             throw CertPathValidatorException(

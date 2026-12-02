@@ -51,7 +51,7 @@ object CoseVectors {
                 subject = LEAF_DN,
                 keyPair = CertificateStubs.leafKeyPair,
                 issuerKeyPair = CertificateStubs.rootKeyPair,
-                issuer = ROOT_DN,
+                issuer = ROOT_DN
             ).leaf().withEkuOids(listOf(eku)).build()
         } else {
             CertificateStubs.leafSignedByRoot

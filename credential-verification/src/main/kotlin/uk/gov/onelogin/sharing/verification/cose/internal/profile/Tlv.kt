@@ -22,10 +22,13 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
     fun decodeString(): String = when (tag) {
         // BMPString
         0x1E -> Charsets.UTF_16BE
+
         // UTF8String
         0x0C -> Charsets.UTF_8
+
         // Printable, IA5, T61
         0x13, 0x16, 0x14 -> Charsets.ISO_8859_1
+
         else -> Charsets.UTF_8
     }.let { String(value, it) }
 
@@ -50,6 +53,3 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
         }
     }
 }
-
-
-

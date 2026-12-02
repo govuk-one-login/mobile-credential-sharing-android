@@ -14,7 +14,7 @@ internal data class NameAttribute(val oid: String, val name: String, val value: 
             "2.5.4.10" to "O",
             "2.5.4.11" to "OU",
             "1.2.840.113549.1.9.1" to "EMAILADDRESS",
-            "0.9.2342.19200300.100.1.25" to "DC",
+            "0.9.2342.19200300.100.1.25" to "DC"
         )
 
         // Decodes the content bytes of an OBJECT IDENTIFIER into dotted form.
