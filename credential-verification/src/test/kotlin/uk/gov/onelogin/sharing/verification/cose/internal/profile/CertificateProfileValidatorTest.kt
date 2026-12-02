@@ -1,5 +1,7 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.profile
 
+import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
+import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.util.Date
 import org.hamcrest.CoreMatchers.equalTo
@@ -11,6 +13,7 @@ import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
+import kotlin.test.assertFailsWith
 
 @RunWith(TestParameterInjector::class)
 class CertificateProfileValidatorTest {
@@ -229,16 +232,45 @@ class CertificateProfileValidatorTest {
     }
 
     @Test
-    fun `certificate with non-GB country fails with profile violation`() {
-        val nonGbCert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=US,ST=California",
+    fun `Country of origin doesn't matter`(
+        @TestParameter countryCode: String = namedTestValues(
+            "UK country code" to "GB",
+            "Valid non-UK country code" to "US",
+        )
+    ) {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,C=$countryCode,ST=California",
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf().build()
 
-        assertThrows(CertificateProfileViolation::class.java) {
-            validator.validate(listOf(nonGbCert), CertificatePurpose.ISSUER_AUTH)
+        validator.validate(listOf(cert), CertificatePurpose.ISSUER_AUTH)
+    }
+
+    @Test
+    fun `Having a country code is mandatory`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,ST=California",
+            keyPair = CertificateStubs.leafKeyPair,
+            issuerKeyPair = CertificateStubs.rootKeyPair,
+            issuer = "CN=Root,C=GB,ST=London"
+        ).leaf().build()
+
+        assertFailsWith<CertificateProfileViolation> {
+            validator.validate(listOf(cert), CertificatePurpose.ISSUER_AUTH)
+        }
+    }
+
+    @Test
+    fun `System can't generate country codes`() {
+        assertFailsWith<IllegalArgumentException> {
+            TestCertificateGenerator(
+                subject = "CN=Leaf,C=,ST=California",
+                keyPair = CertificateStubs.leafKeyPair,
+                issuerKeyPair = CertificateStubs.rootKeyPair,
+                issuer = "CN=Root,C=GB,ST=London"
+            ).leaf().build()
         }
     }
 

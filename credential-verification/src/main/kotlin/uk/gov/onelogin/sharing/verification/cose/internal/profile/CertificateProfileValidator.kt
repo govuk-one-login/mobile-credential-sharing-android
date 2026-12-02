@@ -61,7 +61,7 @@ internal class CertificateProfileValidator {
         val country = extractAttribute(dn, ATTR_COUNTRY)
         val commonName = extractAttribute(dn, ATTR_COMMON_NAME)
 
-        if (country != REQUIRED_COUNTRY || commonName == null) {
+        if (country.isNullOrBlank() || commonName == null) {
             throw CertificateProfileViolation(CertificateProfileReason.MISSING_CRITICAL_EXTENSION)
         }
     }
