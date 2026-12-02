@@ -39,6 +39,10 @@ enum class StringsXmlData(val expected: String, @param:StringRes val resourceId:
         expected = "Open app permissions",
         resourceId = R.string.open_app_permissions
     ),
+    VERIFIER_PORTRAIT_CONTENT_DESCRIPTION(
+        expected = "Portrait",
+        resourceId = R.string.verifier_portrait_content_description
+    ),
     TRY_AGAIN(
         expected = "Try again",
         resourceId = CoreR.string.try_again
