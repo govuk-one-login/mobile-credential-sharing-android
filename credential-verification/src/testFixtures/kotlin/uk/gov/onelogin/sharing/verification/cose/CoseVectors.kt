@@ -5,6 +5,8 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import uk.gov.onelogin.sharing.verification.cose.internal.decode.CoseSign1Builder
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
 
 private const val OID_READER_AUTH_EKU = "1.0.18013.5.1.6"
@@ -21,10 +23,10 @@ object CoseVectors {
 
     val readerLeafSignedByRoot by lazy {
         TestCertificateGenerator(
-            subject = "CN=Reader,C=GB,ST=London",
+            subject = "C=GB,CN=Reader,ST=London",
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withEkuOids(listOf(OID_READER_AUTH_EKU)).build()
     }
 
@@ -46,10 +48,10 @@ object CoseVectors {
     ): ByteArray {
         val leaf = if (eku != OID_ISSUER_AUTH_EKU) {
             TestCertificateGenerator(
-                subject = "CN=Leaf,C=GB,ST=London",
+                subject = LEAF_DN,
                 keyPair = CertificateStubs.leafKeyPair,
                 issuerKeyPair = CertificateStubs.rootKeyPair,
-                issuer = "CN=Root,C=GB,ST=London"
+                issuer = ROOT_DN,
             ).leaf().withEkuOids(listOf(eku)).build()
         } else {
             CertificateStubs.leafSignedByRoot
@@ -98,10 +100,10 @@ object CoseVectors {
             OID_READER_AUTH_EKU -> readerLeafSignedByRoot
 
             else -> TestCertificateGenerator(
-                subject = "CN=Reader,C=GB,ST=London",
+                subject = "C=GB,CN=Reader,ST=London",
                 keyPair = CertificateStubs.leafKeyPair,
                 issuerKeyPair = CertificateStubs.rootKeyPair,
-                issuer = "CN=Root,C=GB,ST=London"
+                issuer = ROOT_DN
             ).leaf().withEkuOids(listOf(eku)).build()
         }
 

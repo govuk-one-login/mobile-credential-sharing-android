@@ -9,7 +9,7 @@ import uk.gov.onelogin.sharing.verification.CredentialVerificationScope
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationRequest
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationResult
-import uk.gov.onelogin.sharing.verification.cose.CoseVerifierImpl
+import uk.gov.onelogin.sharing.verification.cose.CoseVerifier
 import uk.gov.onelogin.sharing.verification.cose.internal.path.OID_COUNTRY
 import uk.gov.onelogin.sharing.verification.cose.internal.path.OID_STATE_OR_PROVINCE
 import uk.gov.onelogin.sharing.verification.cose.internal.path.parseSubjectName
@@ -19,7 +19,7 @@ import uk.gov.onelogin.sharing.verification.format.document.validity.Certificate
 import uk.gov.onelogin.sharing.verification.format.document.validity.IssuerAuthResult
 
 @ContributesBinding(CredentialVerificationScope::class)
-class TrustVerifierImpl internal constructor(private val coseVerifier: CoseVerifierImpl) :
+class TrustVerifierImpl internal constructor(private val coseVerifier: CoseVerifier) :
     TrustVerifier {
 
     @OptIn(ExperimentalTime::class)

@@ -1,11 +1,16 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute.Companion.attributesFromDer
 import java.security.cert.CertPathValidatorException
 import java.security.cert.Certificate
 import java.security.cert.PKIXCertPathChecker
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 
+/**
+ * Is this used? It's only instantiated in the tests...
+ */
 internal class IacaContentChecker(
     private val orderedChain: List<X509Certificate>,
     private val trustedRoot: X509Certificate
@@ -24,7 +29,7 @@ internal class IacaContentChecker(
             verifyLeafContent(x509)
         }
 
-        verifySubject(x509.subjectPrincipalDn, isLeaf)
+        verifySubject(x509, isLeaf)
         verifyChainConsistency(x509)
 
         unresolvedCritExts?.remove(OID_EKU)
@@ -67,16 +72,12 @@ internal class IacaContentChecker(
 
     internal fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
         val dn = cert.subjectPrincipalDn
-
-        verifySubject(dn, isLeaf)
-    }
-
-    internal fun verifySubject(dn: String, isLeaf: Boolean) {
-        val dnParts = dn.split(",")
+        val data = cert.subjectX500Principal.encoded.attributesFromDer().map(NameAttribute::name)
 
         try {
             mapOf(
                 "Missing country code" to dn.contains("$ATTR_COUNTRY="),
+                "Country code isn't first" to (data.first() == "C"),
                 "Missing common name from branch" to (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
             ).forEach { (description, validation) ->
                 check(validation) { description }

@@ -20,9 +20,9 @@ object CertificateStubs {
     val untrustedRootKeyPair: KeyPair = generateKeyPair()
     val wrongKeyPair: KeyPair = generateKeyPair()
 
-    private const val ROOT_DN = "C=GB,CN=Root,ST=London"
+    const val ROOT_DN = "C=GB,CN=Root,ST=London"
     private const val INTERMEDIATE_DN = "C=GB,CN=Intermediate,ST=London"
-    private const val LEAF_DN = "C=GB,CN=Leaf,ST=London"
+    const val LEAF_DN = "C=GB,CN=Leaf,ST=London"
 
     // Valid certificates
     val rootCa: X509Certificate = TestCertificateGenerator(
@@ -171,10 +171,10 @@ object CertificateStubs {
 
     // Invalid: untrusted chain
     val untrustedRoot: X509Certificate = TestCertificateGenerator(
-        subject = "CN=Untrusted,C=GB,ST=London",
+        subject = "C=GB,CN=Untrusted,ST=London",
         keyPair = untrustedRootKeyPair,
         issuerKeyPair = untrustedRootKeyPair,
-        issuer = "CN=Untrusted,C=GB,ST=London"
+        issuer = "C=GB,CN=Untrusted,ST=London"
     ).ca().build()
 
     val expiredRootCa: X509Certificate = TestCertificateGenerator(
@@ -195,7 +195,7 @@ object CertificateStubs {
         subject = LEAF_DN,
         keyPair = leafKeyPair,
         issuerKeyPair = untrustedRootKeyPair,
-        issuer = "CN=Untrusted,C=GB,ST=London"
+        issuer = "C=GB,CN=Untrusted,ST=London"
     ).leaf().build()
 
     // Invalid: intermediate signed by wrong key
@@ -208,24 +208,24 @@ object CertificateStubs {
 
     // PathLen constraint
     val intermediateWithPathLen0: X509Certificate = TestCertificateGenerator(
-        subject = "CN=Inter1,C=GB,ST=London",
+        subject = "C=GB,CN=Inter1,ST=London",
         keyPair = intermediateKeyPair,
         issuerKeyPair = rootKeyPair,
         issuer = ROOT_DN
     ).ca(pathLen = 0).build()
 
     val inter2Ca: X509Certificate = TestCertificateGenerator(
-        subject = "CN=Inter2,C=GB,ST=London",
+        subject = "C=GB,CN=Inter2,ST=London",
         keyPair = inter2KeyPair,
         issuerKeyPair = intermediateKeyPair,
-        issuer = "CN=Inter1,C=GB,ST=London"
+        issuer = "C=GB,CN=Inter1,ST=London"
     ).ca().build()
 
     val leafSignedByInter2: X509Certificate = TestCertificateGenerator(
         subject = LEAF_DN,
         keyPair = leafKeyPair,
         issuerKeyPair = inter2KeyPair,
-        issuer = "CN=Inter2,C=GB,ST=London"
+        issuer = "C=GB,CN=Inter2,ST=London"
     ).leaf().build()
 
     private fun generateKeyPair(): KeyPair {

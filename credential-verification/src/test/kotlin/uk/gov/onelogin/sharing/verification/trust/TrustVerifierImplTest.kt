@@ -28,7 +28,6 @@ import uk.gov.onelogin.sharing.verification.cose.internal.signature.CoseSignatur
 import uk.gov.onelogin.sharing.verification.format.document.result.VerificationError
 import uk.gov.onelogin.sharing.verification.format.document.result.VerificationResult
 import uk.gov.onelogin.sharing.verification.format.document.result.VerificationResultMatchers.hasError
-import uk.gov.onelogin.sharing.verification.trust.MsoBuilder
 
 class TrustVerifierImplTest {
 

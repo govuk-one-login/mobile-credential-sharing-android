@@ -8,6 +8,8 @@ import java.security.cert.CertPathValidatorException
 import java.security.cert.X509Certificate
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 
 class CertificateStructureCheckerCheckTest {
 
@@ -25,10 +27,10 @@ class CertificateStructureCheckerCheckTest {
     @Test
     fun `check throws for disallowed critical extension`() {
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withExtension("1.3.6.1.4.1.99999.1", true, byteArrayOf(0x01)).build()
 
         assertThrows(CertPathValidatorException::class.java) {
@@ -40,10 +42,10 @@ class CertificateStructureCheckerCheckTest {
     fun `check throws for forbidden extension`() {
         val oid = CertificateStructureChecker.FORBIDDEN_OIDS.first()
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withExtension(oid, false, byteArrayOf(0x30, 0x00)).build()
 
         assertThrows(CertPathValidatorException::class.java) {
@@ -66,10 +68,10 @@ class CertificateStructureCheckerCheckTest {
     @Test
     fun `check throws for missing AuthorityKeyIdentifier`() {
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withoutAki().build()
 
         assertThrows(CertPathValidatorException::class.java) {
@@ -80,10 +82,10 @@ class CertificateStructureCheckerCheckTest {
     @Test
     fun `check throws for missing SubjectKeyIdentifier`() {
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withoutSki().build()
 
         assertThrows(CertPathValidatorException::class.java) {
@@ -98,10 +100,10 @@ class CertificateStructureCheckerCheckTest {
         }.generateKeyPair()
 
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = rsaKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA256withRSA").build()
 
         val checkerWithRsaRoot = CertificateStructureChecker(
@@ -117,10 +119,10 @@ class CertificateStructureCheckerCheckTest {
     @Test
     fun `check throws for invalid serial number`() {
         val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSerial(BigInteger.ZERO).build()
 
         assertThrows(CertPathValidatorException::class.java) {

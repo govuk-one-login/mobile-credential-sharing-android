@@ -69,7 +69,7 @@ internal class CertificateProfileValidator {
         try {
             mapOf(
                 "Missing country value" to !country.isNullOrBlank(),
-//                "Country property isn't first" to (data.first() != "C"),
+                "Country property isn't first" to (data.first() == "C"),
                 "Missing common name value" to (commonName != null)
             ).forEach { (description, validation) ->
                 check(validation) {
