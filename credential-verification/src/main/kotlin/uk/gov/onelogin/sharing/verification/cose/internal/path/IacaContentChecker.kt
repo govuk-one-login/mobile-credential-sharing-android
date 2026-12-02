@@ -34,9 +34,9 @@ internal class IacaContentChecker(
         val isCritical = OID_EKU in (leaf.criticalExtensionOIDs ?: emptySet())
         val ekuOids = leaf.extendedKeyUsage?.toSet()
         val isValid = isCritical &&
-            ekuOids != null &&
-            OID_MDL_DS in ekuOids &&
-            ekuOids.all { it in ALLOWED_EKU_OIDS }
+                ekuOids != null &&
+                OID_MDL_DS in ekuOids &&
+                ekuOids.all { it in ALLOWED_EKU_OIDS }
 
         if (!isValid) {
             throw CertPathValidatorException(
@@ -54,9 +54,9 @@ internal class IacaContentChecker(
             )
         }
 
-        val rootDn = trustedRoot.subjectX500Principal.getName(DN_FORMAT)
+        val rootDn = trustedRoot.getPrincipalDn()
         val rootState = extractAttribute(rootDn, ATTR_STATE) ?: return
-        val leafDn = leaf.subjectX500Principal.getName(DN_FORMAT)
+        val leafDn = leaf.getPrincipalDn()
         val leafState = extractAttribute(leafDn, ATTR_STATE)
         if (leafState != rootState) {
             throw CertPathValidatorException(
@@ -66,13 +66,13 @@ internal class IacaContentChecker(
     }
 
     private fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
-        val dn = cert.subjectX500Principal.getName(DN_FORMAT)
-        val country = extractAttribute(dn, ATTR_COUNTRY)
-        val hasRequiredAttributes = country == REQUIRED_COUNTRY &&
-            (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
+        val dn = cert.getPrincipalDn()
+        val hasRequiredAttributes =
+            dn.contains("$ATTR_COUNTRY=") &&
+                    (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
 
         if (!hasRequiredAttributes) {
-            throw CertPathValidatorException("Subject must contain C=$REQUIRED_COUNTRY and CN")
+            throw CertPathValidatorException("Subject must contain C and CN")
         }
     }
 
@@ -110,8 +110,6 @@ internal class IacaContentChecker(
         const val OID_MDOC_DS = "1.0.23220.4.1.2"
         const val OID_ISSUER_ALT_NAME = "2.5.29.18"
         const val MAX_LEAF_VALIDITY_DAYS = 457L
-        private const val REQUIRED_COUNTRY = "GB"
-        private const val DN_FORMAT = "RFC2253"
         private const val ATTR_COUNTRY = "C"
         private const val ATTR_COMMON_NAME = "CN"
         private const val ATTR_STATE = "ST"

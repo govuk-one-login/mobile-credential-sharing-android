@@ -1,12 +1,18 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
+import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.mockk
 import java.security.cert.CertPathValidatorException
 import java.security.cert.Certificate
 import java.util.Date
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertFailsWith
 
+@RunWith(TestParameterInjector::class)
 class IacaContentCheckerCheckTest {
 
     private val rootDn = "CN=Root,C=GB,ST=London"
@@ -102,15 +108,31 @@ class IacaContentCheckerCheckTest {
     }
 
     @Test
-    fun `check throws for cert with country not GB`() {
+    fun `Country of origin doesn't matter`(
+        @TestParameter countryCode: String = namedTestValues(
+            "UK country code" to "GB",
+            "Valid non-UK country code" to "US",
+        )
+    ) {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=US,ST=London",
+            subject = "CN=Leaf,C=$countryCode,ST=London",
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = rootDn
         ).leaf().build()
-        assertThrows(CertPathValidatorException::class.java) {
-            checkerFor(leaf).check(leaf, mutableSetOf())
+
+        checkerFor(leaf).check(leaf, mutableSetOf())
+    }
+
+    @Test
+    fun `Invalid country codes can't enter the system`() {
+        assertFailsWith<IllegalArgumentException> {
+            TestCertificateGenerator(
+                subject = "CN=Leaf,C=ThisIsAUnitTest,ST=London",
+                keyPair = CertificateStubs.leafKeyPair,
+                issuerKeyPair = CertificateStubs.rootKeyPair,
+                issuer = rootDn
+            ).leaf().build()
         }
     }
 
