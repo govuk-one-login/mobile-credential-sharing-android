@@ -1,8 +1,8 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.path
 
-import uk.gov.onelogin.sharing.verification.cose.internal.nameAttributesFromDer
 import java.security.cert.X509Certificate
 import javax.security.auth.x500.X500Principal
+import uk.gov.onelogin.sharing.verification.cose.internal.nameAttributesFromDer
 
 /**
  * @return The [X500Principal.RFC2253] variant of the [X509Certificate.getSubjectX500Principal]

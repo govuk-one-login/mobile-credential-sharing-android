@@ -1,10 +1,10 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.profile
 
+import java.nio.charset.Charset
+import kotlin.text.Charsets
 import uk.gov.onelogin.sharing.verification.cose.internal.OID_NAMES
 import uk.gov.onelogin.sharing.verification.cose.internal.decodeOid
 import uk.gov.onelogin.sharing.verification.cose.internal.readTlvs
-import java.nio.charset.Charset
-import kotlin.text.Charsets
 
 /**
  *
@@ -60,7 +60,7 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
             TAG_UTF8_STRING to Charsets.UTF_8,
             TAG_PRINTABLE to Charsets.ISO_8859_1,
             TAG_IA5 to Charsets.ISO_8859_1,
-            TAG_T61 to Charsets.ISO_8859_1,
+            TAG_T61 to Charsets.ISO_8859_1
         )
 
         /**
@@ -70,8 +70,7 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
          */
         fun List<Tlv>.atvsToNameAttributes(
             mappings: Map<String, String> = OID_NAMES
-        ): List<NameAttribute> =
-            filter { (atvTag, _) -> atvTag == 0x30 }
+        ): List<NameAttribute> = filter { (atvTag, _) -> atvTag == 0x30 }
             .map { (_, atvValue) -> atvValue.readTlvs() }
             .mapNotNull { items -> items.oidValueToNameAttribute(mappings) }
 

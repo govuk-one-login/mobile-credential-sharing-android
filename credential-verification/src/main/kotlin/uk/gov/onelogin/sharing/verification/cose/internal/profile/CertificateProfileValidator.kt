@@ -1,12 +1,12 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.profile
 
 import dev.zacsweers.metro.Inject
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalDn
 import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalNameAttributes
-import java.security.cert.X509Certificate
-import java.util.concurrent.TimeUnit
 
 /**
  * Validates the X.509 certificate profile for a candidate path according to the

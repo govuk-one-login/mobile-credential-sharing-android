@@ -1,9 +1,9 @@
 package uk.gov.onelogin.sharing.verification.cose.internal
 
+import javax.security.auth.x500.X500Principal
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.atvsToNameAttributes
-import javax.security.auth.x500.X500Principal
 
 /**
  * Obtain the stored [NameAttribute] objects within the byte array.
