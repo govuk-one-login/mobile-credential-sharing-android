@@ -454,7 +454,12 @@ class AndroidGattServerManager(
                 notificationSent.receive()
             }
         return when (status) {
-            null, BluetoothGatt.GATT_SUCCESS -> true
+            null -> {
+                logger.debug(logTag, "onNotificationSent not received within timeout, continuing")
+                true
+            }
+
+            BluetoothGatt.GATT_SUCCESS -> true
 
             else -> {
                 val message = "Notification failed with status $status"

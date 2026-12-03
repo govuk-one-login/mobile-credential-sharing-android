@@ -813,6 +813,7 @@ class AndroidGattServerManagerTest {
 
         assert(result.await())
         assertEquals(3, fakeGattWriter.sentChunks.size)
+        assert(logger.contains("onNotificationSent not received within timeout, continuing"))
     }
 
     @Test
