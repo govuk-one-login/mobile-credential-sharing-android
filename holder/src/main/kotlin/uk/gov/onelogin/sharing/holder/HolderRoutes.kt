@@ -12,6 +12,7 @@ import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavig
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.configureHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentNavigationExt.configureHolderConsentScreen
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorNavigationExt.configureGenericHolderError
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorNavigationExt.configureBleOffHolderError
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavigationExt.configureUnfulfillableErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.configureGetReadyToShare
 import uk.gov.onelogin.sharing.holder.loading.LoadingNavigationExt.configureLoadingScreen
@@ -36,6 +37,7 @@ data object HolderRoutes {
             configureGenericHolderError()
             configureGetReadyToShare()
             configureTurnOnBluetooth()
+            configureBleOffHolderError()
             configureQrCodeScreen()
             configureBleRestricted()
             configureBluetoothPermissionDenied()

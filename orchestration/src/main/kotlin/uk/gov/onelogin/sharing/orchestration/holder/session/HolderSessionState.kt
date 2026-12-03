@@ -1,8 +1,11 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
 import uk.gov.onelogin.sharing.core.Completable
 import uk.gov.onelogin.sharing.core.UserCancellable
 import uk.gov.onelogin.sharing.models.mdoc.sessionEstablishment.deviceRequest.DeviceRequest
+import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 import uk.gov.onelogin.sharing.prerequisites.api.MissingPrerequisite
@@ -213,16 +216,45 @@ sealed class HolderSessionState :
         data class Failed(val error: SessionError) : Complete(error.message) {
             val sessionReason: SessionErrorReason get() = error.reason
 
+            enum class FailureReason {
+                GENERIC,
+                BLUETOOTH_CONNECTION_ERROR,
+                BLUETOOTH_RESTRICTED,
+                BLUETOOTH_TURNED_OFF
+            }
+
+            fun analyseFailureReason(): FailureReason {
+                return if (isUnrecoverableBluetoothPrerequisite()) {
+                    FailureReason.BLUETOOTH_RESTRICTED
+                } else if (isBluetoothConnectionError()) {
+                    FailureReason.BLUETOOTH_CONNECTION_ERROR
+                }
+                else if (isBluetoothTurnedOff()) {
+                    FailureReason.BLUETOOTH_TURNED_OFF
+                } else {
+                    FailureReason.GENERIC
+                }
+            }
+
             /**
              * `true` when this failure is an
              * [SessionErrorReason.UnrecoverablePrerequisite] caused by Bluetooth being unavailable
              * in a way the user cannot recover from within the app (i.e. parental controls or
              * device management restricting Bluetooth).
              */
-            fun isUnrecoverableBluetoothPrerequisite(): Boolean =
+
+            private fun isUnrecoverableBluetoothPrerequisite(): Boolean =
                 (sessionReason as? SessionErrorReason.UnrecoverablePrerequisite)
                     ?.any { it.prerequisite == Prerequisite.BLUETOOTH && !it.isRecoverable() }
                     ?: false
+
+            private fun isBluetoothConnectionError(): Boolean =
+                (sessionReason as? SessionErrorReason.UnrecoverableThrowable)
+                    ?.exception is BluetoothDisconnectedException
+
+            private fun isBluetoothTurnedOff(): Boolean =
+                ((sessionReason as? SessionErrorReason.InvalidBluetoothState)
+                    ?.cause as? PeripheralBluetoothStateException)?.error == BLUETOOTH_TURNED_OFF
         }
 
         /**

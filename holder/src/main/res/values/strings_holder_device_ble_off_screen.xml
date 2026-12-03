@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
+    <string name="holder_device_ble_off_title">@string/bluetooth_is_turned_off</string>
+    <string name="holder_device_ble_off_body_1">@string/to_be_able_to_share_turn_on_bluetooth</string>
+    <string name="holder_device_ble_off_body_2" tools:ignore="DuplicateStrings">@string/start_again_with_a_new_qr_code</string>
+    <string name="holder_device_ble_off_body_3" tools:ignore="DuplicateStrings">@string/your_details_have_not_been_shared</string>
+    <string name="holder_device_ble_off_turn_on_button" tools:ignore="DuplicateStrings">@string/turn_on_bluetooth</string>
+    <string name="holder_device_ble_off_cancel_button" tools:ignore="DuplicateStrings">@string/cancel_and_go_back_to_documents</string>
+</resources>

@@ -43,6 +43,7 @@
     <string name="turn_on_bluetooth_before_sharing">Before you can share, you need to turn on Bluetooth.</string>
     <string name="use_encryption_when_storing_your_details" translatable="true">use encryption when storing your details</string>
     <string name="use_qr_code_to_connect_next">You will not connect with a device yet. You’ll use a QR code to do that next.</string>
+    <string name="start_again_with_a_new_qr_code">You’ll need to start again with a new QR code.</string>
     <string name="you_cannot_share_your_details">This means you cannot share your details.</string>
     <string name="you_may_be_able_to_use_a_physical_document_instead">You may be able to use a physical document instead.</string>
     <string name="you_need_to_allow_connection_to_nearby_devices">You need to allow connection to nearby devices</string>
