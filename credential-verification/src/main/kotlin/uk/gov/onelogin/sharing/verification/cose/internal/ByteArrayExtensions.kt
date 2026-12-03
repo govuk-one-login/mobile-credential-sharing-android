@@ -41,7 +41,7 @@ internal fun ByteArray.attributesFromDer(
 internal fun ByteArray.readTlvs(): List<Tlv> {
     val out = mutableListOf<Tlv>()
     var index = 0
-    val validLengthRange = 1..4
+    val validLengthRange = LENGTH_MINIMUM..LENGTH_MAXIMUM
 
     while (index < size) {
         val tag = this[index++].toInt() and BYTE_MASK
@@ -136,3 +136,5 @@ internal const val MAX_PART_SIZE = 40
 internal const val OID_LEFT_SHIFT = 7
 internal const val TLV_LEFT_SHIFT = 8
 internal const val ZERO = 0
+internal const val LENGTH_MINIMUM = 1
+internal const val LENGTH_MAXIMUM = 4
