@@ -5,8 +5,6 @@ import java.security.cert.Certificate
 import java.security.cert.PKIXCertPathChecker
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute.Companion.attributesFromDer
 
 /**
  * Is this used? It's only instantiated in the tests...
@@ -72,7 +70,7 @@ internal class IacaContentChecker(
 
     internal fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
         val dn = cert.subjectPrincipalDn
-        val data = cert.subjectX500Principal.encoded.attributesFromDer().map(NameAttribute::name)
+        val data = cert.subjectPrincipalNameAttributes
 
         try {
             mapOf(

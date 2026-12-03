@@ -1,12 +1,12 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.profile
 
 import dev.zacsweers.metro.Inject
-import java.security.cert.X509Certificate
-import java.util.concurrent.TimeUnit
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalDn
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute.Companion.attributesFromDer
+import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalNameAttributes
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
 
 /**
  * Validates the X.509 certificate profile for a candidate path according to the
@@ -60,16 +60,15 @@ internal class CertificateProfileValidator {
 
     private fun validateSubject(cert: X509Certificate) {
         val dn = cert.subjectPrincipalDn
-        val encoded = cert.subjectX500Principal.encoded
         val country = extractAttribute(dn, ATTR_COUNTRY)
         val commonName = extractAttribute(dn, ATTR_COMMON_NAME)
 
-        val data = encoded.attributesFromDer().map(NameAttribute::name)
+        val data = cert.subjectPrincipalNameAttributes
 
         try {
             mapOf(
-                "Missing country value" to !country.isNullOrBlank(),
-                "Country property isn't first" to (data.first() == "C"),
+                "Missing country code" to !country.isNullOrBlank(),
+                "Country code isn't first" to (data.first() == "C"),
                 "Missing common name value" to (commonName != null)
             ).forEach { (description, validation) ->
                 check(validation) {

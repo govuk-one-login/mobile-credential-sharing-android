@@ -396,7 +396,7 @@ class CertificateProfileValidatorTest {
         val cause = result.cause
         assertThat(
             cause?.message,
-            equalTo("Country property isn't first")
+            equalTo("Country code isn't first")
         )
     }
 

@@ -28,11 +28,17 @@ sealed class CoseVerificationFailure(
     /** A certificate in the chain has expired. */
     data object ExpiredCertificate : CoseVerificationFailure()
 
-    /** The certificate does not match the required profile (e.g., Issuer vs Reader). */
+    /**
+     * The certificate does not match the required profile (e.g., Issuer vs Reader).
+     *
+     * @param reason The high-level reason for the violation.
+     * @param cause The underlying exception if available. Defaults to `null`, meaning that the
+     * [reason] best represents the failure.
+     */
     data class CertificateProfileViolation(
         val reason: CertificateProfileReason,
         override val cause: Throwable? = null
-    ) : CoseVerificationFailure()
+    ) : CoseVerificationFailure(cause = cause)
 }
 
 /**
