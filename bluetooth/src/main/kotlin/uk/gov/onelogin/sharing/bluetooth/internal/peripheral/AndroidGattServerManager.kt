@@ -16,10 +16,12 @@ import dev.zacsweers.metro.ContributesBinding
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.GattServerError
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.GattServerEvent
@@ -89,6 +91,12 @@ class AndroidGattServerManager(
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
+    /**
+     * Receives the status of each `onNotificationSent` callback. The Android BLE stack only
+     * supports one in-flight notification, so the sender waits on this between chunks.
+     */
+    private val notificationSent = Channel<Int>(capacity = Channel.CONFLATED)
+
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun open(serviceUuid: UUID) {
         val gattService = gattServiceFactory(serviceUuid)
@@ -147,7 +155,21 @@ class AndroidGattServerManager(
             is GattServerCallbackEvent.CharacteristicWriteRequest ->
                 handleCharacteristicWriteRequest(event)
 
-            is GattServerCallbackEvent.MtuChanged -> mtu = event.mtu
+            is GattServerCallbackEvent.MtuChanged -> {
+                logger.debug(logTag, "MTU_DEBUG holder mtu updated by callback: ${event.mtu}")
+                mtu = event.mtu
+            }
+
+            is GattServerCallbackEvent.NotificationSent -> {
+                if (connectedDevice == null || event.device?.address != connectedDevice?.address) {
+                    logger.debug(
+                        logTag,
+                        "Ignoring message from ${event.device?.address} - not the accepted device"
+                    )
+                    return
+                }
+                notificationSent.trySend(event.status)
+            }
 
             is GattServerCallbackEvent.DescriptorWriteRequest -> handleDescriptorWriteRequest(event)
         }
@@ -241,6 +263,7 @@ class AndroidGattServerManager(
             event.status == BluetoothGatt.GATT_SUCCESS &&
                 event.newState == BluetoothProfile.STATE_CONNECTED -> {
                 connectedDevice = event.device
+                mtu = MIN_MTU
                 GattServerEvent.Connected(event.device.address)
             }
 
@@ -395,18 +418,62 @@ class AndroidGattServerManager(
         val characteristic = server.getService(uuid)
             ?.getCharacteristic(SERVER_2_CLIENT_UUID) ?: return false
 
+        logger.debug(
+            logTag,
+            "MTU_DEBUG sendMessage: ${data.size} bytes, mtu=$mtu, device=${device.address}"
+        )
         return sendChunkedMessage(data, mtu, logger) { chunk ->
-            gattWriter.notifyAndWriteToClientCharacteristic(
-                server,
-                device,
-                characteristic,
-                chunk
-            )
+            notifyChunkAndAwaitSent(server, device, characteristic, chunk)
+        }
+    }
+
+    /**
+     * Sends one notification and suspends until `onNotificationSent` fires, as required by the
+     * Android BLE stack before the next notification is queued. Without this, chunks can be
+     * silently dropped or truncated on some devices.
+     */
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    private suspend fun notifyChunkAndAwaitSent(
+        server: BluetoothGattServer,
+        device: BluetoothDevice,
+        characteristic: BluetoothGattCharacteristic,
+        chunk: ByteArray
+    ): Boolean {
+        notificationSent.tryReceive()
+
+        val queued = gattWriter.notifyAndWriteToClientCharacteristic(
+            server,
+            device,
+            characteristic,
+            chunk
+        )
+        if (!queued) return false
+
+        val status =
+            withTimeoutOrNull(NOTIFICATION_SENT_TIMEOUT_MS.milliseconds) {
+                notificationSent.receive()
+            }
+        return when (status) {
+            null -> {
+                logger.debug(logTag, "onNotificationSent not received within timeout, continuing")
+                true
+            }
+
+            BluetoothGatt.GATT_SUCCESS -> true
+
+            else -> {
+                val message = "Notification failed with status $status"
+                logger.error(logTag, message, LoggerException(message))
+                false
+            }
         }
     }
 
     companion object {
         /** Default maximum receive buffer size for the holder role. */
         const val DEFAULT_MAX_RECEIVE_BUFFER_SIZE: Int = 64 * 1024
+
+        /** Maximum time to wait for `onNotificationSent` before sending the next chunk. */
+        private const val NOTIFICATION_SENT_TIMEOUT_MS = 1_000L
     }
 }
