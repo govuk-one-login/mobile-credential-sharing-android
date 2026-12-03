@@ -48,6 +48,10 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
     private fun convertCharset(): Charset = charsetMapping.getOrDefault(tag, Charsets.UTF_8)
 
     internal companion object {
+        const val TAG_DER: Int = 0x30
+        const val TAG_END: Int = 0xFF
+        const val TAG_OID: Int = 0x06
+        const val TAG_SET: Int = 0x31
         const val TAG_BMP_STRING: Int = 0x1E
         const val TAG_IA5: Int = 0x16
         const val TAG_T61: Int = 0x14
@@ -70,9 +74,11 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
          */
         fun List<Tlv>.atvsToNameAttributes(
             mappings: Map<String, String> = OID_NAMES
-        ): List<NameAttribute> = filter { (atvTag, _) -> atvTag == 0x30 }
-            .map { (_, atvValue) -> atvValue.readTlvs() }
-            .mapNotNull { items -> items.oidValueToNameAttribute(mappings) }
+        ): List<NameAttribute> {
+            return filter { (atvTag, _) -> atvTag == TAG_DER }
+                .map { (_, atvValue) -> atvValue.readTlvs() }
+                .mapNotNull { items -> items.oidValueToNameAttribute(mappings) }
+        }
 
         /**
          * Converts leaf Tag-Length-Value lists to an Object Identifier tag and it's associated
@@ -82,7 +88,7 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
          */
         fun List<Tlv>.oidValueToNameAttribute(
             mappings: Map<String, String> = OID_NAMES
-        ): NameAttribute? = if (size != 2 || this[0].tag != 0x06) {
+        ): NameAttribute? = if (size != 2 || this[0].tag != TAG_OID) {
             null
         } else {
             val oid = this[0].value.decodeOid()

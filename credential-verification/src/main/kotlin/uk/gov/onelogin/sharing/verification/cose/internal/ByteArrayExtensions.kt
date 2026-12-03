@@ -1,8 +1,15 @@
 package uk.gov.onelogin.sharing.verification.cose.internal
 
+import uk.gov.onelogin.sharing.verification.cose.internal.path.BYTE_MASK
+import uk.gov.onelogin.sharing.verification.cose.internal.path.LONG_FORM_FLAG
+import uk.gov.onelogin.sharing.verification.cose.internal.path.LONG_FORM_LENGTH_MASK
 import javax.security.auth.x500.X500Principal
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_DER
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_END
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_OID
+import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_SET
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.atvsToNameAttributes
 
 /**
@@ -19,12 +26,12 @@ import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.
 internal fun ByteArray.attributesFromDer(
     mappings: Map<String, String> = OID_NAMES
 ): List<NameAttribute> {
-    val name = readTlvs().singleOrNull()?.takeIf { it.tag == 0x30 }
+    val name = readTlvs().singleOrNull()?.takeIf { it.tag == TAG_DER }
         ?: throw IllegalArgumentException("Not an X.500 Name")
 
     return name.value.readTlvs()
         // remove values that don't have `0x31` as a tag
-        .filter { (rdnTag, _) -> rdnTag == 0x31 }
+        .filter { (rdnTag, _) -> rdnTag == TAG_SET }
         .map { (_, rdnValue) -> rdnValue.readTlvs() }
         .flatMap { atvs -> atvs.atvsToNameAttributes(mappings) }
 }
@@ -36,13 +43,13 @@ internal fun ByteArray.readTlvs(): List<Tlv> {
     val out = mutableListOf<Tlv>()
     var index = 0
     while (index < size) {
-        val tag = this[index++].toInt() and 0xFF
-        var len = this[index++].toInt() and 0xFF
-        if (len and 0x80 != 0) {
-            val n = len and 0x7F
+        val tag = this[index++].toInt() and BYTE_MASK
+        var len = this[index++].toInt() and BYTE_MASK
+        if (len and LONG_FORM_FLAG != 0) {
+            val n = len and LONG_FORM_LENGTH_MASK
             require(n in 1..4) { "Unsupported length" }
             len = 0
-            repeat(n) { len = (len shl 8) or (this[index++].toInt() and 0xFF) }
+            repeat(n) { len = (len shl 8) or (this[index++].toInt() and TAG_END) }
         }
         require(index + len <= size) { "Truncated DER" }
         out += Tlv(tag, copyOfRange(index, index + len))
@@ -94,20 +101,26 @@ internal val OID_NAMES = mapOf(
  * @see OID_NAMES
  */
 internal fun ByteArray.decodeOid(): String {
+    val maxPartCount = 2
+    val maxPartSize = 40
     require(isNotEmpty()) { "Empty OID" }
     val parts = mutableListOf<String>()
-    val first = this[0].toInt() and 0xFF
-    parts += (first / 40).coerceAtMost(2).toString()
-    var acc = (first - (first / 40).coerceAtMost(2) * 40).toLong()
+    val first = this[0].toInt() and BYTE_MASK
+    parts += (first / maxPartSize)
+        .coerceAtMost(maxPartCount).toString()
+    var acc = (first - (first / maxPartSize)
+        .coerceAtMost(maxPartCount) * maxPartSize)
+        .toLong()
+
     var started = false
     // First sub-identifier is already split above; continue with the rest.
     parts += acc.toString()
     acc = 0
     for (i in 1 until size) {
-        val v = this[i].toInt() and 0xFF
-        acc = (acc shl 7) or (v and 0x7F).toLong()
+        val v = this[i].toInt() and BYTE_MASK
+        acc = (acc shl 7) or (v and LONG_FORM_LENGTH_MASK).toLong()
         started = true
-        if (v and 0x80 == 0) {
+        if (v and LONG_FORM_FLAG == 0) {
             parts += acc.toString()
             acc = 0
             started = false

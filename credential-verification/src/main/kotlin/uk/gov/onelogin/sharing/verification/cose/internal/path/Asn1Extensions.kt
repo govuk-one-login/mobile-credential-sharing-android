@@ -12,9 +12,9 @@ private const val TAG_BIT_STRING = 0x03
 private const val TAG_CONTEXT_SPECIFIC_0 = 0x80
 
 // ASN.1 DER length encoding
-private const val LONG_FORM_FLAG = 0x80
-private const val LONG_FORM_LENGTH_MASK = 0x7F
-private const val BYTE_MASK = 0xFF
+internal const val LONG_FORM_FLAG = 0x80
+internal const val LONG_FORM_LENGTH_MASK = 0x7F
+internal const val BYTE_MASK = 0xFF
 private const val BITS_PER_BYTE = 8
 
 private const val MIN_ASN1_SIZE = 2
