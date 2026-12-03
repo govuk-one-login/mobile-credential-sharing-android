@@ -41,18 +41,16 @@ internal fun ByteArray.attributesFromDer(
 internal fun ByteArray.readTlvs(): List<Tlv> {
     val out = mutableListOf<Tlv>()
     var index = 0
-    val leftShiftAmount = 8
-    val zero = 0
     val validLengthRange = 1..4
 
     while (index < size) {
         val tag = this[index++].toInt() and BYTE_MASK
         var len = this[index++].toInt() and BYTE_MASK
-        if (len and LONG_FORM_FLAG != zero) {
+        if (len and LONG_FORM_FLAG != ZERO) {
             val n = len and LONG_FORM_LENGTH_MASK
             require(n in validLengthRange) { "Unsupported length" }
-            len = zero
-            repeat(n) { len = (len shl leftShiftAmount) or (this[index++].toInt() and TAG_END) }
+            len = ZERO
+            repeat(n) { len = (len shl TLV_LEFT_SHIFT) or (this[index++].toInt() and TAG_END) }
         }
         require(index + len <= size) { "Truncated DER" }
         out += Tlv(tag, copyOfRange(index, index + len))
@@ -104,35 +102,37 @@ internal val OID_NAMES = mapOf(
  * @see OID_NAMES
  */
 internal fun ByteArray.decodeOid(): String {
-    val maxPartCount = 2
-    val maxPartSize = 40
-    val leftShiftAmount = 7
-    val zero = 0
     require(isNotEmpty()) { "Empty OID" }
     val parts = mutableListOf<String>()
-    val first = this[zero].toInt() and BYTE_MASK
-    parts += (first / maxPartSize)
-        .coerceAtMost(maxPartCount).toString()
+    val first = this[ZERO].toInt() and BYTE_MASK
+    parts += (first / MAX_PART_SIZE)
+        .coerceAtMost(MAX_PART_COUNT).toString()
     var acc = (
-        first - (first / maxPartSize)
-            .coerceAtMost(maxPartCount) * maxPartSize
+        first - (first / MAX_PART_SIZE)
+            .coerceAtMost(MAX_PART_COUNT) * MAX_PART_SIZE
         )
         .toLong()
 
     var started = false
     // First sub-identifier is already split above; continue with the rest.
     parts += acc.toString()
-    acc = zero.toLong()
+    acc = ZERO.toLong()
     for (i in 1 until size) {
         val v = this[i].toInt() and BYTE_MASK
-        acc = (acc shl leftShiftAmount) or (v and LONG_FORM_LENGTH_MASK).toLong()
+        acc = (acc shl OID_LEFT_SHIFT) or (v and LONG_FORM_LENGTH_MASK).toLong()
         started = true
-        if (v and LONG_FORM_FLAG == zero) {
+        if (v and LONG_FORM_FLAG == ZERO) {
             parts += acc.toString()
-            acc = zero.toLong()
+            acc = ZERO.toLong()
             started = false
         }
     }
     require(!started) { "Truncated OID" }
     return parts.joinToString(".")
 }
+
+internal const val MAX_PART_COUNT = 2
+internal const val MAX_PART_SIZE = 40
+internal const val OID_LEFT_SHIFT = 7
+internal const val TLV_LEFT_SHIFT = 8
+internal const val ZERO = 0
