@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothStatusCodes
 import android.os.Build
+import android.os.DeadObjectException
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -37,15 +38,25 @@ class AndroidGattWriter : GattWriter {
         device: BluetoothDevice,
         characteristic: BluetoothGattCharacteristic,
         value: ByteArray
-    ): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        server.notifyCharacteristicChanged(
-            device,
-            characteristic,
-            false,
-            value
-        ) == BluetoothStatusCodes.SUCCESS
-    } else {
-        characteristic.value = value
-        server.notifyCharacteristicChanged(device, characteristic, false)
+    ): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            server.notifyCharacteristicChanged(
+                device,
+                characteristic,
+                false,
+                value
+            ) == BluetoothStatusCodes.SUCCESS
+        } else {
+            characteristic.value = value
+            server.notifyCharacteristicChanged(device, characteristic, false)
+        }
+    } catch (_: DeadObjectException) {
+        // Bluetooth process died (e.g. Bluetooth switched off mid-session).
+        false
+    } catch (
+        // API 33+ rethrows DeadObjectException wrapped in a RuntimeException.
+        @Suppress("TooGenericExceptionCaught") e: RuntimeException
+    ) {
+        if (e.cause is DeadObjectException) false else throw e
     }
 }

@@ -488,6 +488,42 @@ class AndroidPeripheralBluetoothTransportTest {
     }
 
     @Test
+    fun `notifySessionEnd is skipped when bluetooth has been turned off`() =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            bluetoothStateMonitor.start()
+            bluetoothStateMonitor.emit(BluetoothStatus.OFF)
+            advanceUntilIdle()
+
+            transport.notifySessionEnd()
+
+            assertEquals(0, gattServerManager.notifySessionEndCalls)
+            assertTrue { "END command not sent - Bluetooth is turned off" in logger }
+        }
+
+    @Test
+    fun `stop with end command skips notifying when bluetooth has been turned off`() =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            bluetoothStateMonitor.start()
+            bluetoothStateMonitor.emit(BluetoothStatus.OFF)
+            advanceUntilIdle()
+
+            transport.stop(sendEndCommand = true)
+
+            assertEquals(0, gattServerManager.notifySessionEndCalls)
+            assertEquals(1, gattServerManager.closeCalls)
+        }
+
+    @Test
+    fun `notifySessionEnd delegates to the gatt server when bluetooth is on`() =
+        runTest(testScope.coroutineContext) {
+            transport.notifySessionEnd()
+
+            assertEquals(1, gattServerManager.notifySessionEndCalls)
+        }
+
+    @Test
     fun `Enabled bluetooth doesn't emit a Peripheral bluetooth event`() =
         runTest(testScope.coroutineContext) {
             transport.monitoringJob.start()

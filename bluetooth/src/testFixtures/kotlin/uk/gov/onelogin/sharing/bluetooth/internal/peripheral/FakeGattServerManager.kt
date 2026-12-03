@@ -16,6 +16,7 @@ class FakeGattServerManager : GattServerManager {
     var openCalls = 0
     var closeCalls = 0
     var disconnectCalls = 0
+    var notifySessionEndCalls = 0
     var notifySessionEnd: Boolean = true
     var sendMessageResult: Boolean = true
     val sentMessages = mutableListOf<ByteArray>()
@@ -28,14 +29,17 @@ class FakeGattServerManager : GattServerManager {
         disconnectCalls++
     }
 
-    override fun notifySessionEnd(): SessionEndStateQueued = if (notifySessionEnd) {
-        _events.tryEmit(GattServerEvent.SessionEnd(SUCCESS))
-        SessionEndStateQueued.Success
-    } else {
-        _events.tryEmit(
-            GattServerEvent.SessionEnd(NOTIFY_CLIENT_FAILED)
-        )
-        SessionEndStateQueued.Success
+    override fun notifySessionEnd(): SessionEndStateQueued {
+        notifySessionEndCalls++
+        return if (notifySessionEnd) {
+            _events.tryEmit(GattServerEvent.SessionEnd(SUCCESS))
+            SessionEndStateQueued.Success
+        } else {
+            _events.tryEmit(
+                GattServerEvent.SessionEnd(NOTIFY_CLIENT_FAILED)
+            )
+            SessionEndStateQueued.Success
+        }
     }
 
     override suspend fun sendMessage(data: ByteArray): Boolean {
