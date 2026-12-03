@@ -8,7 +8,6 @@ import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_DER
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_END
-import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_OID
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_SET
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.atvsToNameAttributes
 
@@ -42,14 +41,18 @@ internal fun ByteArray.attributesFromDer(
 internal fun ByteArray.readTlvs(): List<Tlv> {
     val out = mutableListOf<Tlv>()
     var index = 0
+    val leftShiftAmount = 8
+    val zero = 0
+    val validLengthRange = 1..4
+
     while (index < size) {
         val tag = this[index++].toInt() and BYTE_MASK
         var len = this[index++].toInt() and BYTE_MASK
-        if (len and LONG_FORM_FLAG != 0) {
+        if (len and LONG_FORM_FLAG != zero) {
             val n = len and LONG_FORM_LENGTH_MASK
-            require(n in 1..4) { "Unsupported length" }
-            len = 0
-            repeat(n) { len = (len shl 8) or (this[index++].toInt() and TAG_END) }
+            require(n in validLengthRange) { "Unsupported length" }
+            len = zero
+            repeat(n) { len = (len shl leftShiftAmount) or (this[index++].toInt() and TAG_END) }
         }
         require(index + len <= size) { "Truncated DER" }
         out += Tlv(tag, copyOfRange(index, index + len))
@@ -103,9 +106,11 @@ internal val OID_NAMES = mapOf(
 internal fun ByteArray.decodeOid(): String {
     val maxPartCount = 2
     val maxPartSize = 40
+    val leftShiftAmount = 7
+    val zero = 0
     require(isNotEmpty()) { "Empty OID" }
     val parts = mutableListOf<String>()
-    val first = this[0].toInt() and BYTE_MASK
+    val first = this[zero].toInt() and BYTE_MASK
     parts += (first / maxPartSize)
         .coerceAtMost(maxPartCount).toString()
     var acc = (first - (first / maxPartSize)
@@ -115,14 +120,14 @@ internal fun ByteArray.decodeOid(): String {
     var started = false
     // First sub-identifier is already split above; continue with the rest.
     parts += acc.toString()
-    acc = 0
+    acc = zero.toLong()
     for (i in 1 until size) {
         val v = this[i].toInt() and BYTE_MASK
-        acc = (acc shl 7) or (v and LONG_FORM_LENGTH_MASK).toLong()
+        acc = (acc shl leftShiftAmount) or (v and LONG_FORM_LENGTH_MASK).toLong()
         started = true
-        if (v and LONG_FORM_FLAG == 0) {
+        if (v and LONG_FORM_FLAG == zero) {
             parts += acc.toString()
-            acc = 0
+            acc = zero.toLong()
             started = false
         }
     }
