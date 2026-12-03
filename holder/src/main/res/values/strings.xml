@@ -102,7 +102,6 @@
 
     <!-- BLE permissions denied go to settings -->
     <string name="allow_connection_to_nearby_devices_in_phone_settings">Allow connection to nearby devices in phone settings</string>
-    <string name="allow_this_app_to_connect_to_nearby_devices">To be able to share, you need to allow this app to connect to nearby devices.</string>
     <string name="to_do_this">To do this:</string>
     <string name="go_to_phone_settings_and_tap_permissions">Go to your phone settings for this app and tap <b>Permissions</b>.</string>
     <string name="tap_nearby_devices_then_allow">Tap <b>Nearby devices</b>, then tap <b>Allow</b>.</string>

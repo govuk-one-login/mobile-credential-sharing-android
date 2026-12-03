@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="holder_bluetooth_permission_settings_title" translatable="false">@string/allow_connection_to_nearby_devices_in_phone_settings</string>
-    <string name="holder_bluetooth_permission_settings_body_1" translatable="false">@string/allow_this_app_to_connect_to_nearby_devices</string>
+    <string name="holder_bluetooth_permission_settings_body_1" translatable="false">@string/allow_app_to_connect_to_nearby_devices_to_share</string>
     <string name="holder_bluetooth_permission_settings_list_title" translatable="false">@string/to_do_this</string>
     <string name="holder_bluetooth_permission_settings_step_1" translatable="false">@string/go_to_phone_settings_and_tap_permissions</string>
     <string name="holder_bluetooth_permission_settings_step_2" translatable="false">@string/tap_nearby_devices_then_allow</string>
