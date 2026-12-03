@@ -103,8 +103,13 @@ internal class GattServerCallback(
     }
 
     override fun onMtuChanged(device: BluetoothDevice?, mtu: Int) {
+        logger.debug(logTag, "MTU_DEBUG onMtuChanged callback: device=${device?.address}, mtu=$mtu")
         gatGattEventEmitter.emit(
             GattServerCallbackEvent.MtuChanged(device, mtu)
         )
+    }
+
+    override fun onNotificationSent(device: BluetoothDevice?, status: Int) {
+        gatGattEventEmitter.emit(GattServerCallbackEvent.NotificationSent(device, status))
     }
 }

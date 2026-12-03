@@ -94,6 +94,21 @@ class AndroidGattClientManager(
 
     @Volatile
     private var awaitingStartConfirmation = false
+
+    /**
+     * Set once services are discovered and notifications are subscribed. Some stacks (observed
+     * Pixel to Pixel) complete an MTU exchange before service discovery, so an early
+     * `onMtuChanged` must not start the setup sequence.
+     */
+    @Volatile
+    private var servicesSubscribed = false
+
+    /** Set once any `onMtuChanged` has been received for the current connection. */
+    @Volatile
+    private var mtuNegotiated = false
+
+    /** Guards the descriptor/START setup sequence so it only starts once per connection. */
+    private val setupStarted = AtomicBoolean(false)
     private val pendingDescriptorWrites = ArrayDeque<BluetoothGattDescriptor>()
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
@@ -111,6 +126,10 @@ class AndroidGattClientManager(
         this.serviceUuid = serviceUuid
         pendingDescriptorWrites.clear()
         reassembler.clear()
+        servicesSubscribed = false
+        mtuNegotiated = false
+        mtu = MIN_MTU
+        setupStarted.set(false)
         isTerminating = false
         isSessionEnd = false
         cancelStartConfirmation()
@@ -300,11 +319,6 @@ class AndroidGattClientManager(
     private fun subscribeToCharacteristics(service: BluetoothGattService) {
         val gatt = bluetoothGatt.let { bluetoothGatt } ?: return
 
-        // requests maximum but a lower MTU could be negotiated between devices
-        // this is ignored in android >= 14 - It always requests 517
-        val mtuRequestSuccess = gatt.requestMtu(MtuValues.MAX_MTU)
-        logger.debug(logTag, "Request max MTU success: $mtuRequestSuccess")
-
         val state = service.getCharacteristic(STATE_UUID)
         val serverToClient = service.getCharacteristic(SERVER_2_CLIENT_UUID)
 
@@ -340,6 +354,26 @@ class AndroidGattClientManager(
                 .getDescriptor(CLIENT_CHARACTERISTIC_CONFIG_UUID)
                 ?.let { pendingDescriptorWrites.addLast(it) }
         }
+        servicesSubscribed = true
+        requestMtuOrStartSetup(gatt)
+    }
+
+    /**
+     * Requests the maximum MTU; setup continues from the resulting `onMtuChanged`. If the MTU was
+     * already exchanged before discovery (another request may not call back) or the request
+     * cannot be made, setup starts immediately instead.
+     */
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    private fun requestMtuOrStartSetup(gatt: BluetoothGatt) {
+        if (mtuNegotiated) {
+            logger.debug(logTag, "MTU already negotiated ($mtu), starting setup")
+            startSetup(gatt)
+            return
+        }
+
+        val mtuRequestSuccess = gatt.requestMtu(MtuValues.MAX_MTU)
+        logger.debug(logTag, "Request max MTU success: $mtuRequestSuccess")
+        if (!mtuRequestSuccess) startSetup(gatt)
     }
 
     @Suppress("DEPRECATION")
@@ -380,9 +414,26 @@ class AndroidGattClientManager(
     private fun changedMtu(event: GattEvent.MtuChange) {
         logger.debug(logTag, "MTU negotiated: ${event.mtu}")
         mtu = event.mtu
+        mtuNegotiated = true
+
+        if (!servicesSubscribed) {
+            logger.debug(logTag, "MTU negotiated before service discovery; deferring setup")
+            return
+        }
+        startSetup(event.gatt)
+    }
+
+    /**
+     * Starts the CCCD descriptor writes followed by the START write. Runs at most once per
+     * connection so duplicate `onMtuChanged` callbacks cannot restart it mid-flight.
+     */
+    @Suppress("DEPRECATION")
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    private fun startSetup(gatt: BluetoothGatt) {
+        if (!setupStarted.compareAndSet(false, true)) return
 
         if (pendingDescriptorWrites.isNotEmpty()) {
-            writeNextDescriptor(event.gatt)
+            writeNextDescriptor(gatt)
         } else {
             writeStartState()
         }
@@ -475,7 +526,11 @@ class AndroidGattClientManager(
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun handleServiceChanged() {
-        if (isTerminating) return
+        // Some BLE stacks (observed on Android peripheral) emit a spurious Service Changed
+        // indication as a side-effect of the holder closing its GATT server after receiving
+        // the SessionEstablishment. Suppress it once the connection setup has completed or
+        // when we are already tearing down, as it carries no actionable meaning at that point.
+        if (isTerminating || startSignalled.get()) return
         handleError(
             GattClientError.SERVICE_CHANGED,
             "Remote GATT server services changed - session invalidated"
