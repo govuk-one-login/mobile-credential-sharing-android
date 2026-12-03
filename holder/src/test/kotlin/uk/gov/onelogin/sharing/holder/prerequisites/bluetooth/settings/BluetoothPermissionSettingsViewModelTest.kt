@@ -23,10 +23,9 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.Bluetooth
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.prerequisites.usecases.ResolveHolderPrerequisiteAction
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.contracts.PrerequisiteActionContract
-import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
-import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.prerequisites.permissions.FakePermissionChecker
 
 class BluetoothPermissionSettingsViewModelTest {
@@ -37,13 +36,8 @@ class BluetoothPermissionSettingsViewModelTest {
     private var recheckCount = 0
 
     private val holderState = MutableStateFlow<HolderSessionState>(
-        HolderSessionState.Preflight(
-            missingPrerequisites = listOf(
-                MissingPrerequisites.Bluetooth(
-                    BluetoothState.PermissionDeniedPermanently
-                )
-            )
-        ) { recheckCount++ }
+        HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+            .copy(onComplete = { recheckCount++ })
     )
 
     private val analyticsLogger = StoredAnalyticsLogger()

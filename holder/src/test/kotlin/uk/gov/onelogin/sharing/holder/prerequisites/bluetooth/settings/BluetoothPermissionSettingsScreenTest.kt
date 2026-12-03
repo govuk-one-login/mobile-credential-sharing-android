@@ -29,9 +29,8 @@ import uk.gov.onelogin.sharing.holder.TestViewModelFactory
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.prerequisites.usecases.ResolveHolderPrerequisiteAction
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
-import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
-import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.prerequisites.permissions.FakePermissionChecker
 
 @RunWith(AndroidJUnit4::class)
@@ -48,13 +47,8 @@ class BluetoothPermissionSettingsScreenTest {
 
     private val holderState by lazy {
         MutableStateFlow<HolderSessionState>(
-            HolderSessionState.Preflight(
-                missingPrerequisites = listOf(
-                    MissingPrerequisites.Bluetooth(
-                        BluetoothState.PermissionDeniedPermanently
-                    )
-                )
-            ) { recheckCount++ }
+            HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+                .copy(onComplete = { recheckCount++ })
         )
     }
 

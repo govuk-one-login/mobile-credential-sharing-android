@@ -40,8 +40,7 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.Bluetooth
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.prerequisites.usecases.ResolveHolderPrerequisiteAction
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
-import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
-import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.prerequisites.permissions.FakePermissionChecker
 
 @RunWith(RobolectricTestParameterInjector::class)
@@ -58,11 +57,7 @@ class BluetoothPermissionSettingsNavigationExtTest {
     private var hasNavigatedToBluetoothPermissionSettings = false
 
     private val initialHolderState: HolderSessionState by lazy {
-        HolderSessionState.Preflight(
-            missingPrerequisites = listOf(
-                MissingPrerequisites.Bluetooth(BluetoothState.PermissionDeniedPermanently)
-            )
-        ) {}
+        HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
     }
     private val holderState by lazy {
         MutableStateFlow(initialHolderState)
