@@ -32,7 +32,6 @@ import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.SERVER_2_CLIENT
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.STATE_UUID
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattWriter
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MessageReassembler
-import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues.MIN_MTU
 import uk.gov.onelogin.sharing.bluetooth.internal.core.SessionEndStates.SUCCESS
 import uk.gov.onelogin.sharing.bluetooth.internal.core.sendChunkedMessage
@@ -161,7 +160,16 @@ class AndroidGattServerManager(
                 mtu = event.mtu
             }
 
-            is GattServerCallbackEvent.NotificationSent -> notificationSent.trySend(event.status)
+            is GattServerCallbackEvent.NotificationSent -> {
+                if (connectedDevice == null || event.device?.address != connectedDevice?.address) {
+                    logger.debug(
+                        logTag,
+                        "Ignoring message from ${event.device?.address} - not the accepted device"
+                    )
+                    return
+                }
+                notificationSent.trySend(event.status)
+            }
 
             is GattServerCallbackEvent.DescriptorWriteRequest -> handleDescriptorWriteRequest(event)
         }
@@ -255,6 +263,7 @@ class AndroidGattServerManager(
             event.status == BluetoothGatt.GATT_SUCCESS &&
                 event.newState == BluetoothProfile.STATE_CONNECTED -> {
                 connectedDevice = event.device
+                mtu = MIN_MTU
                 GattServerEvent.Connected(event.device.address)
             }
 

@@ -647,16 +647,38 @@ internal class AndroidGattClientManagerTest {
 
     @Config(sdk = [Build.VERSION_CODES.S])
     @Test
-    fun `emits error and disconnects when service changed`() = runTest {
+    fun `emits error and disconnects when service changed before connection setup completes`() =
+        runTest {
+            testEvents { callbackSlot ->
+                callbackSlot.captured.onServiceChanged(bluetoothGatt)
+
+                assertEquals(
+                    GattClientEvent.Error(GattClientError.SERVICE_CHANGED),
+                    awaitItem()
+                )
+
+                verifyCount { bluetoothGatt.disconnect() }
+            }
+        }
+
+    @Config(sdk = [Build.VERSION_CODES.S])
+    @Test
+    fun `ignores service changed after connection setup has completed`() = runTest {
+        val stateCharacteristic = setupCccdService(hasDescriptors = false).stateCharacteristic
+
         testEvents { callbackSlot ->
+            callbackSlot.discoverServicesAndNegotiateMtu()
+            callbackSlot.captured.onCharacteristicWrite(
+                bluetoothGatt,
+                stateCharacteristic,
+                BluetoothGatt.GATT_SUCCESS
+            )
+            assertEquals(GattClientEvent.ConnectionStateStarted, awaitItem())
+
             callbackSlot.captured.onServiceChanged(bluetoothGatt)
 
-            assertEquals(
-                GattClientEvent.Error(GattClientError.SERVICE_CHANGED),
-                awaitItem()
-            )
-
-            verifyCount { bluetoothGatt.disconnect() }
+            expectNoEvents()
+            verify(exactly = 0) { bluetoothGatt.disconnect() }
         }
     }
 

@@ -128,6 +128,7 @@ class AndroidGattClientManager(
         reassembler.clear()
         servicesSubscribed = false
         mtuNegotiated = false
+        mtu = MIN_MTU
         setupStarted.set(false)
         isTerminating = false
         isSessionEnd = false
@@ -525,7 +526,11 @@ class AndroidGattClientManager(
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun handleServiceChanged() {
-        if (isTerminating) return
+        // Some BLE stacks (observed on Android peripheral) emit a spurious Service Changed
+        // indication as a side-effect of the holder closing its GATT server after receiving
+        // the SessionEstablishment. Suppress it once the connection setup has completed or
+        // when we are already tearing down, as it carries no actionable meaning at that point.
+        if (isTerminating || startSignalled.get()) return
         handleError(
             GattClientError.SERVICE_CHANGED,
             "Remote GATT server services changed - session invalidated"
