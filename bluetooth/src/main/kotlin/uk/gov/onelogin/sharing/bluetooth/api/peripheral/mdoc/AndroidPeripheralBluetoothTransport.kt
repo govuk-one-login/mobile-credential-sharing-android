@@ -187,6 +187,20 @@ class AndroidPeripheralBluetoothTransport(
                 }
             }
 
+            is GattServerEvent.Disconnected -> {
+                if (!event.isSessionEnd &&
+                    _state.value == PeripheralBluetoothState.Error(
+                        PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                    )
+                ) {
+                    logger.debug(
+                        logTag,
+                        "Suppressing disconnection from ${event.address} - Bluetooth is off"
+                    )
+                    suppressStateEmission = true
+                }
+            }
+
             is GattServerEvent.ServiceAdded -> {
                 coroutineScope.launch(
                     ioDispatcher + "$logTag.StartAdvertising".asCoroutineName()

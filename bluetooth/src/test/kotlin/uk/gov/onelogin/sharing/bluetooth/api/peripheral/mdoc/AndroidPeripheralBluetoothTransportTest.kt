@@ -524,6 +524,80 @@ class AndroidPeripheralBluetoothTransportTest {
         }
 
     @Test
+    fun `gatt Disconnected is suppressed when bluetooth is off and not a session end`() =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            bluetoothStateMonitor.start()
+            bluetoothStateMonitor.emit(BluetoothStatus.OFF)
+            advanceUntilIdle()
+
+            gattServerManager.emitEvent(GattServerEvent.Disconnected(DEVICE_ADDRESS, false))
+            advanceUntilIdle()
+
+            assertEquals(
+                PeripheralBluetoothState.Error(
+                    PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                ),
+                transport.state.value
+            )
+            assertTrue {
+                "Suppressing disconnection from $DEVICE_ADDRESS - Bluetooth is off" in logger
+            }
+        }
+
+    @Test
+    fun `gatt Disconnected with session end is emitted when bluetooth is off`() =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            bluetoothStateMonitor.start()
+            bluetoothStateMonitor.emit(BluetoothStatus.OFF)
+            advanceUntilIdle()
+
+            gattServerManager.emitEvent(GattServerEvent.Disconnected(DEVICE_ADDRESS, true))
+            advanceUntilIdle()
+
+            assertEquals(
+                PeripheralBluetoothState.Disconnected(DEVICE_ADDRESS, true),
+                transport.state.value
+            )
+            assertFalse {
+                "Suppressing disconnection from $DEVICE_ADDRESS - Bluetooth is off" in logger
+            }
+        }
+
+    @Test
+    fun `gatt Disconnected is emitted when bluetooth is on`(@TestParameter isSessionEnd: Boolean) =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            gattServerManager.emitEvent(GattServerEvent.Disconnected(DEVICE_ADDRESS, isSessionEnd))
+            advanceUntilIdle()
+
+            assertEquals(
+                PeripheralBluetoothState.Disconnected(DEVICE_ADDRESS, isSessionEnd),
+                transport.state.value
+            )
+            assertFalse {
+                "Suppressing disconnection from $DEVICE_ADDRESS - Bluetooth is off" in logger
+            }
+        }
+
+    @Test
+    fun `gatt Disconnected is emitted when the current error is not bluetooth off`() =
+        runTest(testScope.coroutineContext) {
+            transport.monitoringJob.start()
+            advertiser.emitState(AdvertiserState.Failed("error"))
+            advanceUntilIdle()
+
+            gattServerManager.emitEvent(GattServerEvent.Disconnected(DEVICE_ADDRESS, false))
+            advanceUntilIdle()
+
+            assertEquals(
+                PeripheralBluetoothState.Disconnected(DEVICE_ADDRESS, false),
+                transport.state.value
+            )
+        }
+
+    @Test
     fun `Enabled bluetooth doesn't emit a Peripheral bluetooth event`() =
         runTest(testScope.coroutineContext) {
             transport.monitoringJob.start()

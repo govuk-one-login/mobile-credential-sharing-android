@@ -57,6 +57,6 @@ class AndroidGattWriter : GattWriter {
         // API 33+ rethrows DeadObjectException wrapped in a RuntimeException.
         @Suppress("TooGenericExceptionCaught") e: RuntimeException
     ) {
-        if (e.cause is DeadObjectException) false else throw e
+        e.cause !is DeadObjectException && throw e
     }
 }
