@@ -253,6 +253,21 @@ class CertificateProfileValidatorTest {
     }
 
     @Test
+    fun `Country code ordering doesn't matter`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,C=GB,ST=London",
+            keyPair = leafKeyPair,
+            issuerKeyPair = intermediateKeyPair,
+            issuer = "C=GB,CN=Intermediate,ST=London"
+        ).leaf().build()
+
+        validator.validate(
+            listOf(cert, CertificateStubs.rootCa),
+            CertificatePurpose.ISSUER_AUTH
+        )
+    }
+
+    @Test
     fun `Having a country code is mandatory`() {
         val cert = TestCertificateGenerator(
             subject = "CN=Leaf,ST=California",
@@ -376,28 +391,6 @@ class CertificateProfileValidatorTest {
         }
 
         assertThat(violation.reason, equalTo(CertificateProfileReason.CROSS_PURPOSE_REJECTION))
-    }
-
-    @Test
-    fun `Country code must come first within the subject`() {
-        val cert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = leafKeyPair,
-            issuerKeyPair = intermediateKeyPair,
-            issuer = "C=GB,CN=Intermediate,ST=London"
-        ).leaf().build()
-        val result = assertFailsWith<CertificateProfileViolation> {
-            validator.validate(
-                listOf(cert, CertificateStubs.rootCa),
-                CertificatePurpose.ISSUER_AUTH
-            )
-        }
-
-        val cause = result.cause
-        assertThat(
-            cause?.message,
-            equalTo("Country code isn't first")
-        )
     }
 
     private companion object {

@@ -3,6 +3,7 @@ package uk.gov.onelogin.sharing.verification.cose.internal
 import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.Matcher
 import org.hamcrest.MatcherAssert.assertThat
@@ -12,7 +13,6 @@ import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
-import kotlin.test.Test
 
 @RunWith(TestParameterInjector::class)
 class ByteArrayExtensionsTest {
@@ -36,11 +36,11 @@ class ByteArrayExtensionsTest {
     fun `Subject string determines ordering of attributes`(
         @TestParameter input: Pair<String, Matcher<Iterable<String>>> = namedTestValues(
             "Valid Leaf DN" to (
-                    LEAF_DN to contains("C", "CN", "ST")
-            ),
+                LEAF_DN to contains("C", "CN", "ST")
+                ),
             "Non-first Country code" to (
                 "CN=Leaf,C=GB,ST=London" to contains("CN", "C", "ST")
-            )
+                )
         )
     ) = runTest {
         val (currentSubject, matcher) = input

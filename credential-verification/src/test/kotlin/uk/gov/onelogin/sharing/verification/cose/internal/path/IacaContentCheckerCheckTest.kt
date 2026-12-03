@@ -11,6 +11,7 @@ import kotlin.test.assertFailsWith
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.junit.Assert.assertThrows
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
@@ -138,7 +139,7 @@ class IacaContentCheckerCheckTest {
     }
 
     @Test
-    fun `Country codes must appear first in the subject`() {
+    fun `Country code ordering doesn't matter`() {
         val leaf = TestCertificateGenerator(
             subject = "CN=Leaf,C=GB,ST=London",
             keyPair = CertificateStubs.leafKeyPair,
@@ -146,14 +147,7 @@ class IacaContentCheckerCheckTest {
             issuer = ROOT_DN
         ).leaf().build()
 
-        val exception = assertFailsWith<CertPathValidatorException> {
-            checkerFor(leaf).check(leaf, mutableSetOf())
-        }
-
-        assertThat(
-            exception.cause?.message,
-            equalTo("Country code isn't first")
-        )
+        checkerFor(leaf).check(leaf, mutableSetOf())
     }
 
     @Test

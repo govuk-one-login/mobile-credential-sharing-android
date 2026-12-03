@@ -6,7 +6,6 @@ import java.util.concurrent.TimeUnit
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalDn
-import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalNameAttributes
 
 /**
  * Validates the X.509 certificate profile for a candidate path according to the
@@ -63,12 +62,9 @@ internal class CertificateProfileValidator {
         val country = extractAttribute(dn, ATTR_COUNTRY)
         val commonName = extractAttribute(dn, ATTR_COMMON_NAME)
 
-        val data = cert.subjectPrincipalNameAttributes
-
         try {
             mapOf(
                 "Missing country code" to !country.isNullOrBlank(),
-                "Country code isn't first" to (data.first() == "C"),
                 "Missing common name value" to (commonName != null)
             ).forEach { (description, validation) ->
                 check(validation) {

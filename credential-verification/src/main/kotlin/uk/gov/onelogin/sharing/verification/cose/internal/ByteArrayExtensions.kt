@@ -1,9 +1,9 @@
 package uk.gov.onelogin.sharing.verification.cose.internal
 
+import javax.security.auth.x500.X500Principal
 import uk.gov.onelogin.sharing.verification.cose.internal.path.BYTE_MASK
 import uk.gov.onelogin.sharing.verification.cose.internal.path.LONG_FORM_FLAG
 import uk.gov.onelogin.sharing.verification.cose.internal.path.LONG_FORM_LENGTH_MASK
-import javax.security.auth.x500.X500Principal
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.NameAttribute
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv
 import uk.gov.onelogin.sharing.verification.cose.internal.profile.Tlv.Companion.TAG_DER
@@ -70,7 +70,7 @@ internal val ByteArray.nameAttributesFromDer: List<String>
     get() = attributesFromDer().map(NameAttribute::name)
 
 @Suppress("UnusedPrivateProperty")
-private val exampleNameAttributesFromDer =
+internal val exampleNameAttributesFromDer =
     """
     [C, O, CN]
     """.trimIndent()
@@ -113,8 +113,10 @@ internal fun ByteArray.decodeOid(): String {
     val first = this[zero].toInt() and BYTE_MASK
     parts += (first / maxPartSize)
         .coerceAtMost(maxPartCount).toString()
-    var acc = (first - (first / maxPartSize)
-        .coerceAtMost(maxPartCount) * maxPartSize)
+    var acc = (
+        first - (first / maxPartSize)
+            .coerceAtMost(maxPartCount) * maxPartSize
+        )
         .toLong()
 
     var started = false

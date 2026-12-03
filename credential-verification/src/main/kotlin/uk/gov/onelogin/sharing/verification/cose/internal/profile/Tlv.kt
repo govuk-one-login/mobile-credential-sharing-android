@@ -74,11 +74,9 @@ internal data class Tlv(val tag: Int, val value: ByteArray) {
          */
         fun List<Tlv>.atvsToNameAttributes(
             mappings: Map<String, String> = OID_NAMES
-        ): List<NameAttribute> {
-            return filter { (atvTag, _) -> atvTag == TAG_DER }
-                .map { (_, atvValue) -> atvValue.readTlvs() }
-                .mapNotNull { items -> items.oidValueToNameAttribute(mappings) }
-        }
+        ): List<NameAttribute> = filter { (atvTag, _) -> atvTag == TAG_DER }
+            .map { (_, atvValue) -> atvValue.readTlvs() }
+            .mapNotNull { items -> items.oidValueToNameAttribute(mappings) }
 
         /**
          * Converts leaf Tag-Length-Value lists to an Object Identifier tag and it's associated
