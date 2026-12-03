@@ -13,6 +13,7 @@ import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedRoute
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 
 class HolderRouteParameters : TestParametersValuesProvider() {
@@ -55,6 +56,16 @@ class HolderRouteParameters : TestParametersValuesProvider() {
                 DeviceBleDeniedRoute::class.java
             ).matches(
                 currentBackStackEntry?.toRoute<DeviceBleDeniedRoute>()
+            )
+        },
+        Triple(
+            "Holder Bluetooth permission settings",
+            BluetoothPermissionSettingsRoute
+        ) {
+            instanceOf<BluetoothPermissionSettingsRoute>(
+                BluetoothPermissionSettingsRoute::class.java
+            ).matches(
+                currentBackStackEntry?.toRoute<BluetoothPermissionSettingsRoute>()
             )
         },
         Triple(

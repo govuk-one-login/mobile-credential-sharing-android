@@ -31,6 +31,10 @@ object HolderSessionStateStubs {
     )
     val preflightBluetoothEnableDenied: HolderSessionState.Preflight =
         preflightWithoutBluetooth.copy(enableBluetoothDenied = true)
+
+    val preflightBluetoothPermissionPermanentlyDenied: HolderSessionState.Preflight =
+        preflightWithBluetooth(BluetoothState.PermissionDeniedPermanently)
+
     val successStub: HolderSessionState = HolderSessionState.Complete.Success()
 
     val consentPresentationStub: ConsentPresentation = ConsentPresentation(
