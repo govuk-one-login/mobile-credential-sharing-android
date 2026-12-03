@@ -425,16 +425,10 @@ internal class AndroidGattClientManagerTest {
 
     @Test
     fun `sets state to start when Mtu is agreed`() = runTest {
-        val service = setupBluetoothGattService()
-        val stateCharacteristic = setupCharacteristic(GattUuids.STATE_UUID)
-        every { service.getCharacteristic(GattUuids.STATE_UUID) } returns stateCharacteristic
+        val stateCharacteristic = setupCccdService(hasDescriptors = false).stateCharacteristic
 
         testEvents { callbackSlot ->
-            callbackSlot.captured.onMtuChanged(
-                bluetoothGatt,
-                MtuValues.MAX_MTU,
-                BluetoothGatt.GATT_SUCCESS
-            )
+            callbackSlot.discoverServicesAndNegotiateMtu()
 
             assertEquals(1, fakeGattWriter.writes)
 
@@ -454,15 +448,10 @@ internal class AndroidGattClientManagerTest {
         val failingWriter = FakeGattWriter(false)
         manager = createManager(gattWriter = failingWriter)
 
-        setupBluetoothGattService()
-        setupCharacteristic(GattUuids.STATE_UUID)
+        setupCccdService(hasDescriptors = false)
 
         testEvents { callbackSlot ->
-            callbackSlot.captured.onMtuChanged(
-                bluetoothGatt,
-                MtuValues.MAX_MTU,
-                BluetoothGatt.GATT_SUCCESS
-            )
+            callbackSlot.discoverServicesAndNegotiateMtu()
 
             assertEquals(1, failingWriter.writes)
 
@@ -471,9 +460,8 @@ internal class AndroidGattClientManagerTest {
     }
 
     @Test
-    fun `emits error when state characteristic does not exist when Mtu is agreed`() = runTest {
-        val service = setupBluetoothGattService()
-        every { service.getCharacteristic(GattUuids.STATE_UUID) } returns null
+    fun `does not start setup when Mtu is agreed before service discovery`() = runTest {
+        setupCccdService(hasDescriptors = false)
 
         testEvents { callbackSlot ->
             callbackSlot.captured.onMtuChanged(
@@ -482,16 +470,63 @@ internal class AndroidGattClientManagerTest {
                 BluetoothGatt.GATT_SUCCESS
             )
 
-            assertEquals(
-                GattClientEvent.Error(
-                    GattClientError.INVALID_SERVICE
-                ),
-                awaitItem()
+            assertEquals(0, fakeGattWriter.writes)
+            expectNoEvents()
+            assert(!logger.contains("Gatt Service does not have a state characteristic"))
+        }
+    }
+
+    @Test
+    fun `starts setup on service discovery when Mtu was agreed earlier`() = runTest {
+        val stateCharacteristic = setupCccdService(hasDescriptors = false).stateCharacteristic
+
+        testEvents { callbackSlot ->
+            callbackSlot.captured.onMtuChanged(
+                bluetoothGatt,
+                MtuValues.MAX_MTU,
+                BluetoothGatt.GATT_SUCCESS
+            )
+            callbackSlot.captured.onServicesDiscovered(bluetoothGatt, BluetoothGatt.GATT_SUCCESS)
+
+            verify(exactly = 0) { bluetoothGatt.requestMtu(any()) }
+            assertEquals(1, fakeGattWriter.writes)
+
+            callbackSlot.captured.onCharacteristicWrite(
+                bluetoothGatt,
+                stateCharacteristic,
+                BluetoothGatt.GATT_SUCCESS
+            )
+            assertEquals(GattClientEvent.ConnectionStateStarted, awaitItem())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `duplicate Mtu callbacks do not restart setup`() = runTest {
+        val mocks = setupCccdService()
+
+        testEvents { callbackSlot ->
+            callbackSlot.discoverServicesAndNegotiateMtu()
+            callbackSlot.captured.onMtuChanged(
+                bluetoothGatt,
+                MtuValues.MAX_MTU,
+                BluetoothGatt.GATT_SUCCESS
             )
 
-            assert(
-                logger.contains("Gatt Service does not have a state characteristic")
-            )
+            verify(exactly = 1) { bluetoothGatt.writeDescriptor(mocks.stateDescriptor) }
+            verify(exactly = 0) { bluetoothGatt.writeDescriptor(mocks.s2cDescriptor) }
+        }
+    }
+
+    @Test
+    fun `starts setup without waiting when Mtu request cannot be made`() = runTest {
+        setupCccdService(hasDescriptors = false)
+        every { bluetoothGatt.requestMtu(any()) } returns false
+
+        testEvents { callbackSlot ->
+            callbackSlot.captured.onServicesDiscovered(bluetoothGatt, BluetoothGatt.GATT_SUCCESS)
+
+            assertEquals(1, fakeGattWriter.writes)
         }
     }
 
@@ -541,17 +576,11 @@ internal class AndroidGattClientManagerTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
     fun `emits service disconnected`() = runTest {
-        val service = setupBluetoothGattService()
-        val stateCharacteristic = setupCharacteristic(GattUuids.STATE_UUID)
-        every { service.getCharacteristic(GattUuids.STATE_UUID) } returns stateCharacteristic
+        setupCccdService(hasDescriptors = false)
 
         testEvents { callbackSlot ->
             // Drives writeStartState() which launches the START timeout job.
-            callbackSlot.captured.onMtuChanged(
-                bluetoothGatt,
-                MtuValues.MAX_MTU,
-                BluetoothGatt.GATT_SUCCESS
-            )
+            callbackSlot.discoverServicesAndNegotiateMtu()
             assertEquals(1, fakeGattWriter.writes)
 
             // Peer drops the link before START is confirmed.
@@ -577,17 +606,11 @@ internal class AndroidGattClientManagerTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
     fun `does not emit ConnectionStateStarted after disconnect while START pending`() = runTest {
-        val service = setupBluetoothGattService()
-        val stateCharacteristic = setupCharacteristic(GattUuids.STATE_UUID)
-        every { service.getCharacteristic(GattUuids.STATE_UUID) } returns stateCharacteristic
+        setupCccdService(hasDescriptors = false)
 
         testEvents { callbackSlot ->
             // Drives writeStartState() which launches the START timeout job.
-            callbackSlot.captured.onMtuChanged(
-                bluetoothGatt,
-                MtuValues.MAX_MTU,
-                BluetoothGatt.GATT_SUCCESS
-            )
+            callbackSlot.discoverServicesAndNegotiateMtu()
             assertEquals(1, fakeGattWriter.writes)
 
             // Explicit teardown before START is confirmed.
@@ -1078,6 +1101,7 @@ internal class AndroidGattClientManagerTest {
         every {
             bluetoothGatt.setCharacteristicNotification(any(), true)
         } returns true
+        every { bluetoothGatt.requestMtu(any()) } returns true
 
         val stateDescriptor = mockk<BluetoothGattDescriptor>(relaxed = true)
         val stateCharacteristic = mockk<BluetoothGattCharacteristic>(relaxed = true)
