@@ -22,8 +22,10 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -768,6 +770,83 @@ class AndroidGattServerManagerTest {
         val result = manager.sendMessage(byteArrayOf(0x01, 0x02))
 
         assert(!result)
+    }
+
+    @Test
+    fun `sendMessage waits for onNotificationSent before sending the next chunk`() = runTest {
+        val callback = openAndConnectWithSmallMtu()
+
+        val result = async { manager.sendMessage(ByteArray(40) { it.toByte() }) }
+        runCurrent()
+        assertEquals(1, fakeGattWriter.sentChunks.size)
+
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+        runCurrent()
+        assertEquals(2, fakeGattWriter.sentChunks.size)
+
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+        runCurrent()
+        assertEquals(3, fakeGattWriter.sentChunks.size)
+
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+        assert(result.await())
+    }
+
+    @Test
+    fun `sendMessage returns false when onNotificationSent reports a failure`() = runTest {
+        val callback = openAndConnectWithSmallMtu()
+
+        val result = async { manager.sendMessage(ByteArray(40) { it.toByte() }) }
+        runCurrent()
+        callback.onNotificationSent(device, BluetoothGatt.GATT_FAILURE)
+
+        assert(!result.await())
+        assertEquals(1, fakeGattWriter.sentChunks.size)
+    }
+
+    @Test
+    fun `sendMessage continues when onNotificationSent is not received in time`() = runTest {
+        openAndConnectWithSmallMtu()
+
+        val result = async { manager.sendMessage(ByteArray(40) { it.toByte() }) }
+        advanceUntilIdle()
+
+        assert(result.await())
+        assertEquals(3, fakeGattWriter.sentChunks.size)
+    }
+
+    @Test
+    fun `sendMessage ignores a stale onNotificationSent received before sending`() = runTest {
+        val callback = openAndConnectWithSmallMtu()
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+
+        val result = async { manager.sendMessage(ByteArray(40) { it.toByte() }) }
+        runCurrent()
+
+        assertEquals(1, fakeGattWriter.sentChunks.size)
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+        callback.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
+        advanceUntilIdle()
+        assert(result.await())
+    }
+
+    private fun openAndConnectWithSmallMtu(): BluetoothGattServerCallback {
+        val (callbackSlot, gattServer) = setupOpenGattServer(bluetoothManager, context)
+        val service = mockk<BluetoothGattService> {
+            every { getCharacteristic(GattUuids.SERVER_2_CLIENT_UUID) } returns
+                mockk<BluetoothGattCharacteristic>()
+        }
+        every { gattServer.getService(uuid) } returns service
+
+        manager.open(uuid)
+        callbackSlot.captured.onServiceAdded(BluetoothGatt.GATT_SUCCESS, fakeGattService)
+        callbackSlot.captured.onMtuChanged(device, 23)
+        callbackSlot.captured.onConnectionStateChange(
+            device,
+            BluetoothGatt.GATT_SUCCESS,
+            BluetoothProfile.STATE_CONNECTED
+        )
+        return callbackSlot.captured
     }
 
     @Test
