@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="holder_bluetooth_permission_settings_title">@string/allow_connection_to_nearby_devices_in_phone_settings</string>
-    <string name="holder_bluetooth_permission_settings_body_1">@string/allow_this_app_to_connect_to_nearby_devices</string>
-    <string name="holder_bluetooth_permission_settings_list_title">@string/to_do_this</string>
-    <string name="holder_bluetooth_permission_settings_step_1">@string/go_to_phone_settings_and_tap_permissions</string>
-    <string name="holder_bluetooth_permission_settings_step_2">@string/tap_nearby_devices_then_allow</string>
-    <string name="holder_bluetooth_permission_settings_step_3">@string/come_back_to_this_app_and_continue</string>
-    <string name="holder_bluetooth_permission_settings_body_2">@string/you_will_not_connect_with_a_device_yet</string>
-    <string name="holder_bluetooth_permission_settings_go_to_settings_button">@string/go_to_phone_settings</string>
-    <string name="holder_bluetooth_permission_settings_cancel_button">@string/cancel_and_go_back_to_documents</string>
+    <string name="holder_bluetooth_permission_settings_title" translatable="false">@string/allow_connection_to_nearby_devices_in_phone_settings</string>
+    <string name="holder_bluetooth_permission_settings_body_1" translatable="false">@string/allow_this_app_to_connect_to_nearby_devices</string>
+    <string name="holder_bluetooth_permission_settings_list_title" translatable="false">@string/to_do_this</string>
+    <string name="holder_bluetooth_permission_settings_step_1" translatable="false">@string/go_to_phone_settings_and_tap_permissions</string>
+    <string name="holder_bluetooth_permission_settings_step_2" translatable="false">@string/tap_nearby_devices_then_allow</string>
+    <string name="holder_bluetooth_permission_settings_step_3" translatable="false">@string/come_back_to_this_app_and_continue</string>
+    <string name="holder_bluetooth_permission_settings_body_2" translatable="false">@string/you_will_not_connect_with_a_device_yet</string>
+    <string name="holder_bluetooth_permission_settings_go_to_settings_button" translatable="false">@string/go_to_phone_settings</string>
+    <string name="holder_bluetooth_permission_settings_cancel_button" translatable="false">@string/cancel_and_go_back_to_documents</string>
 </resources>
