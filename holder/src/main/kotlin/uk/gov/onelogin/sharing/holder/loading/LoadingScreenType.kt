@@ -2,6 +2,7 @@ package uk.gov.onelogin.sharing.holder.loading
 
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
+import kotlinx.serialization.Serializable
 import uk.gov.onelogin.sharing.holder.R
 import uk.gov.onelogin.sharing.orchestration.holder.session.ProgressPresentation
 
@@ -20,6 +21,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.ProgressPresentation
  * @property firebaseScreenId the GA4 screenView id.
  */
 @Keep
+@Serializable
 enum class LoadingScreenType(
     @param:StringRes val labelRes: Int,
     val screenName: String,
