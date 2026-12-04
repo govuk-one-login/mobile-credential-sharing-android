@@ -127,10 +127,17 @@ class IacaContentCheckerCheckTest {
     }
 
     @Test
-    fun `Invalid country codes can't enter the system`() {
+    fun `Invalid country codes can't enter the system`(
+        @TestParameter countryCode: String = namedTestValues(
+            "Empty string" to "",
+            "One character country code" to "G",
+            "Three character country code" to "GBR",
+            "Full country name" to "UNITED KINGDOM"
+        )
+    ) {
         assertFailsWith<IllegalArgumentException> {
             TestCertificateGenerator(
-                subject = "C=ThisIsAUnitTest,CN=Leaf,ST=London",
+                subject = "C=$countryCode,CN=Leaf,ST=London",
                 keyPair = CertificateStubs.leafKeyPair,
                 issuerKeyPair = CertificateStubs.rootKeyPair,
                 issuer = ROOT_DN

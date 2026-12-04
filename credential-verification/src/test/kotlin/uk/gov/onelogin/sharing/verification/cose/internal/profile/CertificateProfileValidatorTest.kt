@@ -10,11 +10,11 @@ import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
-import uk.gov.logging.api.v3.matchers.LogEntryMatchers.hasMessage
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.intermediateKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.leafKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
@@ -96,7 +96,7 @@ class CertificateProfileValidatorTest {
     fun `IssuerAuth leaf with extra KeyUsage bits is approved`() {
         val leaf = TestCertificateGenerator(
             subject = LEAF_DN,
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leafWithExtraBits()
@@ -112,7 +112,7 @@ class CertificateProfileValidatorTest {
     fun `IssuerAuth leaf missing digitalSignature fails with INVALID_KEY_USAGE`() {
         val leaf = TestCertificateGenerator(
             subject = LEAF_DN,
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).caKeyUsage()
@@ -142,7 +142,7 @@ class CertificateProfileValidatorTest {
     fun `IssuerAuth leaf without KeyUsage extension fails with INVALID_KEY_USAGE`() {
         val leaf = TestCertificateGenerator(
             subject = LEAF_DN,
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).noKeyUsage()
@@ -271,7 +271,7 @@ class CertificateProfileValidatorTest {
     fun `Having a country code is mandatory`() {
         val cert = TestCertificateGenerator(
             subject = "CN=Leaf,ST=California",
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf().build()
@@ -282,13 +282,20 @@ class CertificateProfileValidatorTest {
     }
 
     @Test
-    fun `System can't generate country codes`() {
+    fun `Invalid country codes can't enter the system`(
+        @TestParameter countryCode: String = namedTestValues(
+            "Empty string" to "",
+            "One character country code" to "G",
+            "Three character country code" to "GBR",
+            "Full country name" to "UNITED KINGDOM"
+        )
+    ) {
         assertFailsWith<IllegalArgumentException> {
             TestCertificateGenerator(
-                subject = "CN=Leaf,C=,ST=California",
-                keyPair = CertificateStubs.leafKeyPair,
+                subject = "C=$countryCode,CN=Leaf,ST=London",
+                keyPair = leafKeyPair,
                 issuerKeyPair = CertificateStubs.rootKeyPair,
-                issuer = "CN=Root,C=GB,ST=London"
+                issuer = ROOT_DN
             ).leaf().build()
         }
     }
@@ -297,7 +304,7 @@ class CertificateProfileValidatorTest {
     fun `certificate without CommonName fails with profile violation`() {
         val noCnCert = TestCertificateGenerator(
             subject = "C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf().build()
@@ -351,7 +358,7 @@ class CertificateProfileValidatorTest {
         val now = System.currentTimeMillis()
         val longValidityReaderLeaf = TestCertificateGenerator(
             subject = "C=GB,CN=Reader Leaf,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()
