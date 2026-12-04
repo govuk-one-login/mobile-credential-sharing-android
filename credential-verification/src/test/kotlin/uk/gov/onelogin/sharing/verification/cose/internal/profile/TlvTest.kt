@@ -17,6 +17,10 @@ class TlvTest {
         value = byteArrayOf(2, 3, 4)
     )
 
+    /**
+     * Purposefully suppresses `EqualsNullCall` to verify behaviour.
+     */
+    @Suppress("EqualsNullCall")
     @Test
     fun `equality contract`() {
         assertEquals(instance, instance)
