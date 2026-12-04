@@ -22,7 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.collections.immutable.toPersistentList
+import kotlinx.collections.immutable.persistentListOf
 import uk.gov.android.ui.componentsv2.button.ButtonIcon
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
 import uk.gov.android.ui.componentsv2.button.ExternalDestination
@@ -95,40 +95,22 @@ internal fun BluetoothPermissionSettingsScreen(
     )
 }
 
-@Suppress("LongMethod")
+private val steps = persistentListOf(
+    ListItem(spannableText = R.string.holder_bluetooth_permission_settings_step_1),
+    ListItem(spannableText = R.string.holder_bluetooth_permission_settings_step_2),
+    ListItem(spannableText = R.string.holder_bluetooth_permission_settings_step_3)
+)
+
 @Composable
 internal fun BluetoothPermissionSettingsContent(
     modifier: Modifier = Modifier,
     onGoToSettings: () -> Unit = {},
     onCancel: () -> Unit = {}
 ) {
-    val steps = listOf(
-        R.string.holder_bluetooth_permission_settings_step_1,
-        R.string.holder_bluetooth_permission_settings_step_2,
-        R.string.holder_bluetooth_permission_settings_step_3
-    ).map { ListItem(spannableText = it) }.toPersistentList()
-
     ErrorScreen(
         modifier = modifier,
-        icon = { horizontalPadding ->
-            GdsIcon(
-                image = ImageVector.vectorResource(ErrorScreenIcon.ErrorIcon.icon),
-                contentDescription = stringResource(ErrorScreenIcon.ErrorIcon.description),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-        },
-        title = { horizontalPadding ->
-            GdsHeading(
-                text = stringResource(R.string.holder_bluetooth_permission_settings_title),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding),
-                textAlign = GdsHeadingAlignment.CenterAligned
-            )
-        },
+        icon = { horizontalPadding -> ErrorIcon(horizontalPadding) },
+        title = { horizontalPadding -> Title(horizontalPadding) },
         body = { horizontalPadding ->
             item {
                 BluetoothPermissionSettingsBodyText(
@@ -136,20 +118,7 @@ internal fun BluetoothPermissionSettingsContent(
                     horizontalPadding = horizontalPadding
                 )
             }
-            item {
-                GdsNumberedList(
-                    numberedListItems = steps,
-                    title = ListTitle(
-                        text = stringResource(
-                            R.string.holder_bluetooth_permission_settings_list_title
-                        ),
-                        titleType = TitleType.Text
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalPadding)
-                )
-            }
+            item { Steps(horizontalPadding) }
             item {
                 BluetoothPermissionSettingsBodyText(
                     text = stringResource(R.string.holder_bluetooth_permission_settings_body_2),
@@ -158,25 +127,47 @@ internal fun BluetoothPermissionSettingsContent(
             }
         },
         supportingText = null,
-        primaryButton = {
-            GdsButton(
-                text = stringResource(
-                    R.string.holder_bluetooth_permission_settings_go_to_settings_button
-                ),
-                buttonType = ButtonTypeV2.Primary(),
-                onClick = onGoToSettings,
-                icon = ButtonIcon.opensExternalDestination(ExternalDestination.Settings),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        secondaryButton = {
-            GdsButton(
-                text = stringResource(R.string.holder_bluetooth_permission_settings_cancel_button),
-                buttonType = ButtonTypeV2.Secondary(),
-                onClick = onCancel,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        primaryButton = { GoToSettingsButton(onGoToSettings) },
+        secondaryButton = { CancelAndGoBackButton(onCancel) }
+    )
+}
+
+@Composable
+private fun ErrorIcon(horizontalPadding: Dp) {
+    GdsIcon(
+        image = ImageVector.vectorResource(ErrorScreenIcon.ErrorIcon.icon),
+        contentDescription = stringResource(ErrorScreenIcon.ErrorIcon.description),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding),
+        color = MaterialTheme.colorScheme.onBackground
+    )
+}
+
+@Composable
+private fun Title(horizontalPadding: Dp) {
+    GdsHeading(
+        text = stringResource(R.string.holder_bluetooth_permission_settings_title),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding),
+        textAlign = GdsHeadingAlignment.CenterAligned
+    )
+}
+
+@Composable
+private fun Steps(horizontalPadding: Dp) {
+    GdsNumberedList(
+        numberedListItems = steps,
+        title = ListTitle(
+            text = stringResource(
+                R.string.holder_bluetooth_permission_settings_list_title
+            ),
+            titleType = TitleType.Text
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding)
     )
 }
 
@@ -189,6 +180,29 @@ private fun BluetoothPermissionSettingsBodyText(text: String, horizontalPadding:
             .padding(horizontal = horizontalPadding),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge
+    )
+}
+
+@Composable
+private fun GoToSettingsButton(onClick: () -> Unit) {
+    GdsButton(
+        text = stringResource(
+            R.string.holder_bluetooth_permission_settings_go_to_settings_button
+        ),
+        buttonType = ButtonTypeV2.Primary(),
+        onClick = onClick,
+        icon = ButtonIcon.opensExternalDestination(ExternalDestination.Settings),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun CancelAndGoBackButton(onClick: () -> Unit) {
+    GdsButton(
+        text = stringResource(R.string.holder_bluetooth_permission_settings_cancel_button),
+        buttonType = ButtonTypeV2.Secondary(),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
     )
 }
 

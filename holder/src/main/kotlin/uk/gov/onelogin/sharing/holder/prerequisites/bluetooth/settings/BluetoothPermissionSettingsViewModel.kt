@@ -13,10 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
+import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsAnalytics.bluetoothPermissionSettingsScreen
-import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsAnalytics.cancelAndGoBackToDocumentsButton
-import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsAnalytics.goToPhoneSettingsButton
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
@@ -65,10 +64,10 @@ class BluetoothPermissionSettingsViewModel(
     }
 
     fun sendGoToPhoneSettingsEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        analyticsLogger.goToPhoneSettingsButton(buttonText)
+        analyticsLogger.buttonEvent(buttonText)
     }
 
     fun sendCancelAndGoBackEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        analyticsLogger.cancelAndGoBackToDocumentsButton(buttonText)
+        analyticsLogger.buttonEvent(buttonText)
     }
 }
