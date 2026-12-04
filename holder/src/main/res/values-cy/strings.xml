@@ -105,4 +105,13 @@
 
     <string name="holder_sharing_details_label">Rhannu eich manylion</string>
     <string name="holder_getting_details_label">Casglu rhestr o fanylion</string>
+
+    <!-- BLE permissions denied go to settings -->
+    <string name="allow_connection_to_nearby_devices_in_phone_settings">Caniatewch gysylltiad â dyfeisiau cyfagos yng ngosodiadau ffôn</string>
+    <string name="to_do_this">I wneud hyn:</string>
+    <string name="go_to_phone_settings_and_tap_permissions">Ewch i osodiadau eich ffôn ar gyfer yr ap hwn a thapio <b>Permissions</b>.</string>
+    <string name="tap_nearby_devices_then_allow">Tapiwch <b>Nearby devices</b>, yna tapiwch <b>Allow</b>.</string>
+    <string name="come_back_to_this_app_and_continue">Dewch yn ôl i’r ap hwn i barhau i rannu.</string>
+    <string name="you_will_not_connect_with_a_device_yet">Ni fyddwch yn cysylltu â dyfais ar hyn o bryd.</string>
+    <string name="go_to_phone_settings">Ewch i osodiadau ffôn</string>
 </resources>

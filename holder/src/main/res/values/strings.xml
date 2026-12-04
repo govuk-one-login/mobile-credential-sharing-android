@@ -99,4 +99,13 @@
     <string name="qr_code_lets_them_send_list_of_details">It lets them send you a list of the details they need to check.</string>
     <string name="review_list_before_agreeing_to_share">You’ll review this list before agreeing to share your details with them.</string>
     <string name="qr_code_to_get_list_of_details">QR code to get the list of details you need to share</string>
+
+    <!-- BLE permissions denied go to settings -->
+    <string name="allow_connection_to_nearby_devices_in_phone_settings">Allow connection to nearby devices in phone settings</string>
+    <string name="to_do_this">To do this:</string>
+    <string name="go_to_phone_settings_and_tap_permissions">Go to your phone settings for this app and tap <b>Permissions</b>.</string>
+    <string name="tap_nearby_devices_then_allow">Tap <b>Nearby devices</b>, then tap <b>Allow</b>.</string>
+    <string name="come_back_to_this_app_and_continue">Come back to this app to continue sharing.</string>
+    <string name="you_will_not_connect_with_a_device_yet">You will not connect with a device yet.</string>
+    <string name="go_to_phone_settings">Go to phone settings</string>
 </resources>

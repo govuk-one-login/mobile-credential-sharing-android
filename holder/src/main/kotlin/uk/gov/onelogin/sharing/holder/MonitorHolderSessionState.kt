@@ -28,6 +28,7 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothNav
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedNavigationExt.navigateToDeviceBleDenied
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedNavigationExt.navigateToBleRestricted
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedNavigationExt.navigateToBluetoothPermissionDenied
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsNavigationExt.navigateToBluetoothPermissionSettings
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeNavigationExt.navigateToQrCodeScreen
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessNavigationExt.navigateToHolderSuccessScreen
@@ -205,6 +206,14 @@ private fun convertPreflightStateToNavigation(
     state.requiresBluetoothEnabled() -> {
         {
             navController.navigateToTurnOnBluetooth {
+                exitJourneyOptions()
+            }
+        }
+    }
+
+    state.requiresBluetoothPermissionFromSettings() -> {
+        {
+            navController.navigateToBluetoothPermissionSettings {
                 exitJourneyOptions()
             }
         }
