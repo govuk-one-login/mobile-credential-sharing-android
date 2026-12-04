@@ -1,7 +1,10 @@
 package uk.gov.onelogin.sharing.verification.cose.internal.profile
 
+import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
+import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.util.Date
+import kotlin.test.assertFailsWith
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertThrows
@@ -10,6 +13,10 @@ import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.intermediateKeyPair
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.leafKeyPair
 import uk.gov.onelogin.sharing.verification.cose.internal.path.TestCertificateGenerator
 
 @RunWith(TestParameterInjector::class)
@@ -34,8 +41,8 @@ class CertificateProfileValidatorTest {
     fun `valid ReaderAuth certificate path is approved and returns leaf`() {
         val now = System.currentTimeMillis()
         val readerLeaf = TestCertificateGenerator(
-            subject = "CN=Reader Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = "C=GB,CN=Reader Leaf,ST=London",
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()
@@ -88,8 +95,8 @@ class CertificateProfileValidatorTest {
     @Test
     fun `IssuerAuth leaf with extra KeyUsage bits is approved`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = LEAF_DN,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leafWithExtraBits()
@@ -104,8 +111,8 @@ class CertificateProfileValidatorTest {
     @Test
     fun `IssuerAuth leaf missing digitalSignature fails with INVALID_KEY_USAGE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = LEAF_DN,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).caKeyUsage()
@@ -134,8 +141,8 @@ class CertificateProfileValidatorTest {
     @Test
     fun `IssuerAuth leaf without KeyUsage extension fails with INVALID_KEY_USAGE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = LEAF_DN,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).noKeyUsage()
@@ -151,8 +158,8 @@ class CertificateProfileValidatorTest {
 
     private fun readerLeaf(configure: TestCertificateGenerator.() -> TestCertificateGenerator) =
         TestCertificateGenerator(
-            subject = "CN=Reader Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = "C=GB,CN=Reader Leaf,ST=London",
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).configure().withEkuOids(listOf(READER_AUTH_EKU)).build()
@@ -229,16 +236,67 @@ class CertificateProfileValidatorTest {
     }
 
     @Test
-    fun `certificate with non-GB country fails with profile violation`() {
-        val nonGbCert = TestCertificateGenerator(
-            subject = "CN=Leaf,C=US,ST=California",
-            keyPair = CertificateStubs.leafKeyPair,
+    fun `Country of origin doesn't matter`(
+        @TestParameter countryCode: String = namedTestValues(
+            "UK country code" to "GB",
+            "Valid non-UK country code" to "US"
+        )
+    ) {
+        val cert = TestCertificateGenerator(
+            subject = "C=$countryCode,CN=Leaf,ST=California",
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf().build()
 
-        assertThrows(CertificateProfileViolation::class.java) {
-            validator.validate(listOf(nonGbCert), CertificatePurpose.ISSUER_AUTH)
+        validator.validate(listOf(cert), CertificatePurpose.ISSUER_AUTH)
+    }
+
+    @Test
+    fun `Country code ordering doesn't matter`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,C=GB,ST=London",
+            keyPair = leafKeyPair,
+            issuerKeyPair = intermediateKeyPair,
+            issuer = "C=GB,CN=Intermediate,ST=London"
+        ).leaf().build()
+
+        validator.validate(
+            listOf(cert, CertificateStubs.rootCa),
+            CertificatePurpose.ISSUER_AUTH
+        )
+    }
+
+    @Test
+    fun `Having a country code is mandatory`() {
+        val cert = TestCertificateGenerator(
+            subject = "CN=Leaf,ST=California",
+            keyPair = leafKeyPair,
+            issuerKeyPair = CertificateStubs.rootKeyPair,
+            issuer = "CN=Root,C=GB,ST=London"
+        ).leaf().build()
+
+        assertFailsWith<CertificateProfileViolation> {
+            validator.validate(listOf(cert), CertificatePurpose.ISSUER_AUTH)
+        }
+    }
+
+    @Test
+    fun `Invalid country codes can't enter the system`(
+        @TestParameter countryCode: String = namedTestValues(
+            "Empty string" to "",
+            "One character country code" to "G",
+            "Three character country code" to "GBR",
+            "Full country name" to "UNITED KINGDOM"
+        )
+    ) {
+        assertFailsWith<IllegalArgumentException> {
+            TestCertificateGenerator(
+                subject = "C=$countryCode,CN=Leaf,ST=London",
+                keyPair = leafKeyPair,
+                issuerKeyPair = CertificateStubs.rootKeyPair,
+                issuer = ROOT_DN
+            ).leaf().build()
         }
     }
 
@@ -246,7 +304,7 @@ class CertificateProfileValidatorTest {
     fun `certificate without CommonName fails with profile violation`() {
         val noCnCert = TestCertificateGenerator(
             subject = "C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf().build()
@@ -260,8 +318,8 @@ class CertificateProfileValidatorTest {
     fun `IssuerAuth leaf with duration exceeding 457 days fails with INVALID_VALIDITY_PERIOD`() {
         val now = System.currentTimeMillis()
         val longValidityLeaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = LEAF_DN,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()
@@ -280,8 +338,8 @@ class CertificateProfileValidatorTest {
         val now = System.currentTimeMillis()
         val oneHourMs = 3_600_000L
         val longValidityLeaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = LEAF_DN,
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()
@@ -299,8 +357,8 @@ class CertificateProfileValidatorTest {
     fun `ReaderAuth leaf with duration exceeding 1187 days fails with INVALID_VALIDITY_PERIOD`() {
         val now = System.currentTimeMillis()
         val longValidityReaderLeaf = TestCertificateGenerator(
-            subject = "CN=Reader Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = "C=GB,CN=Reader Leaf,ST=London",
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()
@@ -318,8 +376,8 @@ class CertificateProfileValidatorTest {
     @Test
     fun `IssuerAuth with Reader EKU fails with CROSS_PURPOSE_REJECTION`() {
         val readerLeaf = TestCertificateGenerator(
-            subject = "CN=Reader Leaf,C=GB,ST=London",
-            keyPair = CertificateStubs.leafKeyPair,
+            subject = "C=GB,CN=Reader Leaf,ST=London",
+            keyPair = leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
             issuer = "CN=Root,C=GB,ST=London"
         ).leaf()

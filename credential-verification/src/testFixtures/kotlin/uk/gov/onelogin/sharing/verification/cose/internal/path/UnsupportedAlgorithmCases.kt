@@ -4,6 +4,8 @@ import com.google.testing.junit.testparameterinjector.TestParameterValuesProvide
 import java.security.KeyPairGenerator
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 
 /**
  * Supplies [UnsupportedAlgorithmCase]s for `@TestParameter`.
@@ -23,17 +25,17 @@ class UnsupportedAlgorithmProvider : TestParameterValuesProvider() {
         }.generateKeyPair()
 
         val rsaLeaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = rsaKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA256withRSA").build()
 
         val rsaRoot = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = rsaKeyPair,
             issuerKeyPair = rsaKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA256withRSA").build()
 
         val p521KeyPair = KeyPairGenerator.getInstance("EC").apply {
@@ -41,17 +43,17 @@ class UnsupportedAlgorithmProvider : TestParameterValuesProvider() {
         }.generateKeyPair()
 
         val p521Root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = p521KeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA512withECDSA").build()
 
         val p521Leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA512withECDSA").build()
 
         return listOf(
