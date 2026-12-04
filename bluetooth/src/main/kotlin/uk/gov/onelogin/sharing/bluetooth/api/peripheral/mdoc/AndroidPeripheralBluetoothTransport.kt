@@ -57,6 +57,15 @@ class AndroidPeripheralBluetoothTransport(
     @Volatile
     internal var isServiceReady: Boolean = false
 
+    override suspend fun reset() {
+        _state.value = PeripheralBluetoothState.Idle
+        cancelCurrentJobs()
+        gattServerManager.cancelCurrentConnection()
+        gattServerManager.close()
+        bluetoothStateMonitor.stop()
+        bluetoothStateMonitor.reset()
+    }
+
     private fun cancelCurrentJobs() {
         monitoringJob.cancel()
         monitoringJob = monitorServerEvents()

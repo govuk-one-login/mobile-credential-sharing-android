@@ -33,7 +33,8 @@ class BleOffHolderErrorViewModel(
     }
 
     fun onContinue() = viewModelScope.launch {
-        _navigationEvent.emit(NavigationEvent.ExitJourney)
+        orchestrator.reset()
+        orchestrator.start()
     }
 
     fun sendButtonEvent(name: String) = viewModelScope.launch {

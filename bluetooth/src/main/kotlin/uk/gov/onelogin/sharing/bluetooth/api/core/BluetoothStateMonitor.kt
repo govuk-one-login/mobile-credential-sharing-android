@@ -23,4 +23,6 @@ interface BluetoothStateMonitor {
      * Stops monitoring the Bluetooth adapter state.
      */
     fun stop()
+
+    fun reset()
 }

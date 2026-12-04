@@ -56,6 +56,7 @@ internal fun BleOffHolderErrorScreen(
     BleOffErrorScreenContent(
         modifier = modifier,
         navigationEvent = navigationEvent,
+        onContinueClick = viewModel::onContinue,
         onGoBackToDocumentsClick = viewModel::onGoBackToDocuments,
         onUpdateNavigationEvent = viewModel::sendButtonEvent
     )
@@ -105,7 +106,7 @@ internal fun BleOffErrorScreenContent(
             GdsButton(
                 text = stringResource(R.string.continue_one_word),
                 buttonType = ButtonTypeV2.Primary(),
-                onClick = {},
+                onClick = onContinueClick,
                 modifier = Modifier.fillMaxWidth()
             )
         },
