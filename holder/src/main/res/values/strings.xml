@@ -21,6 +21,7 @@
     <string name="generating_qr_code_data">Generating QR code data...</string>
     <string name="get_ready_to_share" translatable="true">Get ready to share</string>
     <string name="go_back_to_documents">Go back to documents</string>
+    <string name="continue_one_word">Continue</string>
     <string name="have_not_met_requirements">Haven’t met requirements...</string>
     <string name="holder_consent_organization_sentence">The person doing the check is using an approved app powered by %1$s</string>
     <string name="how_long_they_will_keep_your_details" translatable="true">how long they will keep your details</string>

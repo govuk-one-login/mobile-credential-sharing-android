@@ -185,7 +185,7 @@ internal suspend fun convertSessionStateToNavigation(
         HolderSessionState.Complete.Expired,
         HolderSessionState.ReadyToPresent,
         HolderSessionState.SendingTermination
-        -> {
+            -> {
             // Do nothing with UI-less states
             {}
         }
@@ -235,7 +235,7 @@ private fun handleHolderSessionFailure(
     navController: NavHostController,
     context: Context
 ) {
-    when(state.analyseFailureReason()) {
+    when (state.analyseFailureReason()) {
         BLUETOOTH_CONNECTION_ERROR -> {
             navController.navigateToBluetoothConnectionErrorRoute(
                 errorTitle(
@@ -244,6 +244,7 @@ private fun handleHolderSessionFailure(
                 )
             )
         }
+
         BLUETOOTH_RESTRICTED -> {
             navController.navigateToBleRestricted {
                 popUpTo<HolderRoutes> {
@@ -251,13 +252,18 @@ private fun handleHolderSessionFailure(
                 }
             }
         }
+
         BLUETOOTH_TURNED_OFF -> {
-            navController.navigateToBleOffHolderError {
-                popUpTo<HolderRoutes> {
-                    inclusive = true
+            navController.navigateToBleOffHolderError(
+                "",
+                {
+                    popUpTo<HolderRoutes> {
+                        inclusive = true
+                    }
                 }
-            }
+            )
         }
+
         GENERIC -> {
             navController.navigateToGenericHolderError {
                 popUpTo<HolderRoutes> {
