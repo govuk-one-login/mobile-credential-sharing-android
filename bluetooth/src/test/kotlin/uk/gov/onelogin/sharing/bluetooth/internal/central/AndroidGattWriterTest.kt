@@ -6,9 +6,12 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothStatusCodes
 import android.os.Build
+import android.os.DeadObjectException
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,6 +124,68 @@ class AndroidGattWriterTest {
         val result =
             configureNotifyClientCharacteristic(BluetoothStatusCodes.ERROR_GATT_WRITE_NOT_ALLOWED)
         assertFalse(result)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `notifyClientCharacteristic returns false on DeadObjectException`() {
+        assertFalse(notifyThrowing(DeadObjectException()))
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `notifyClientCharacteristic returns false on RuntimeException caused by DeadObject`() {
+        assertFalse(notifyThrowing(RuntimeException(DeadObjectException())))
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S])
+    fun `notifyClientCharacteristic returns false on DeadObjectException - deprecated api`() {
+        assertFalse(notifyThrowing(RuntimeException(DeadObjectException())))
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `notifyClientCharacteristic rethrows unrelated RuntimeException`() {
+        val exception = IllegalStateException("exception")
+
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            notifyThrowing(exception)
+        }
+
+        assertSame(exception, thrown)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `notifyClientCharacteristic rethrows RuntimeException with unrelated cause`() {
+        val exception = RuntimeException(IllegalArgumentException("exception"))
+
+        val thrown = assertThrows(RuntimeException::class.java) {
+            notifyThrowing(exception)
+        }
+
+        assertSame(exception, thrown)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun notifyThrowing(throwable: Throwable): Boolean {
+        val server = mockk<BluetoothGattServer>()
+        val device = mockk<BluetoothDevice>()
+        val characteristic = mockk<BluetoothGattCharacteristic>(relaxed = true)
+        val value = byteArrayOf(0x02)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            every {
+                server.notifyCharacteristicChanged(device, characteristic, false, value)
+            } throws throwable
+        } else {
+            every {
+                server.notifyCharacteristicChanged(device, characteristic, false)
+            } throws throwable
+        }
+
+        return writer.notifyAndWriteToClientCharacteristic(server, device, characteristic, value)
     }
 
     @Suppress("DEPRECATION")
