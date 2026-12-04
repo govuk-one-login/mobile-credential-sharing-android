@@ -7,11 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.NavHost
@@ -32,9 +35,13 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestParameterInjector
+import uk.gov.android.ui.theme.m3.GdsTheme
 import uk.gov.logging.analytics.FakeAnalyticsLogger
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.core.MainDispatcherRule
+import uk.gov.onelogin.sharing.holder.HolderRoutes
+import uk.gov.onelogin.sharing.holder.StubMetroViewModelFactory
+import uk.gov.onelogin.sharing.holder.navigation.TestNavHostControllerHelper.prepareController
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsNavigationExt.configureBluetoothPermissionSettings
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsNavigationExt.navigateToBluetoothPermissionSettings
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
@@ -53,73 +60,42 @@ class BluetoothPermissionSettingsNavigationExtTest {
     val composeTestRule = BluetoothPermissionSettingsScreenRule()
 
     private lateinit var controller: TestNavHostController
+    private var onBackPressedDispatcherOwner: OnBackPressedDispatcherOwner? = null
 
-    private var hasNavigatedToBluetoothPermissionSettings = false
-
-    private val initialHolderState: HolderSessionState by lazy {
-        HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
-    }
-    private val holderState by lazy {
-        MutableStateFlow(initialHolderState)
-    }
     private val orchestrator by lazy {
-        FakeOrchestrator(initialHolderState = holderState)
-    }
-
-    private val logger = MemorisedLogger()
-
-    private val analyticsLogger by lazy {
-        FakeAnalyticsLogger()
-    }
-
-    private val resolver by lazy {
-        ResolveHolderPrerequisiteAction(
-            logger = logger,
-            orchestrator = orchestrator,
-            permissionChecker = FakePermissionChecker()
+        FakeOrchestrator(
+            initialHolderState = MutableStateFlow(
+                HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+            )
         )
     }
 
     private val viewModel by lazy {
         BluetoothPermissionSettingsViewModel(
-            analyticsLogger = analyticsLogger,
+            analyticsLogger = FakeAnalyticsLogger(),
             orchestrator = orchestrator,
-            resolver = resolver,
+            resolver = ResolveHolderPrerequisiteAction(
+                logger = MemorisedLogger(),
+                orchestrator = orchestrator,
+                permissionChecker = FakePermissionChecker()
+            ),
             dispatcher = dispatcherRule.testDispatcher
         )
     }
 
-    private val viewModelFactory = object : MetroViewModelFactory() {
-        override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel>
-            get() = mapOf(BluetoothPermissionSettingsViewModel::class to { viewModel })
-
-        override val assistedFactoryProviders:
-            Map<KClass<out ViewModel>, () -> ViewModelAssistedFactory>
-            get() = emptyMap()
-
-        override val manualAssistedFactoryProviders:
-            Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>
-            get() = emptyMap()
-    }
-
-    private val onDestinationChangedListener = NavController.OnDestinationChangedListener {
-            controller,
-            _,
-            _
-        ->
-
-        try {
-            controller.currentBackStackEntry?.toRoute<BluetoothPermissionSettingsRoute>()
-            hasNavigatedToBluetoothPermissionSettings = true
-        } catch (ignored: Exception) {
-        }
+    private val viewModelFactory: MetroViewModelFactory by lazy {
+        StubMetroViewModelFactory(
+            viewModelProviders = mapOf(
+                BluetoothPermissionSettingsViewModel::class to { viewModel }
+            )
+        )
     }
 
     @Test
     fun `Bluetooth permission settings screen exists in the navigation graph`() = runTest {
         composeTestRule.run {
             setNavContent()
-            navigateToPermissionSettings()
+            enterPermissionSettings()
             assertTitleIsDisplayed()
             assertBodyIsDisplayed()
             assertButtonsAreDisplayed()
@@ -131,16 +107,17 @@ class BluetoothPermissionSettingsNavigationExtTest {
         @TestParameter(valuesProvider = LeaveActionProvider::class) action: LeaveAction
     ) = runTest {
         composeTestRule.run {
-            val backPressedDispatcherOwner = setNavContent()
-            navigateToPermissionSettings()
-            assertTitleIsDisplayed()
-            assertBodyIsDisplayed()
-            assertButtonsAreDisplayed()
+            setNavContent()
+            enterPermissionSettings()
 
-            action.perform(this, controller, backPressedDispatcherOwner)
+            action.perform(
+                this,
+                controller,
+                onBackPressedDispatcherOwner
+            )
 
-            waitUntil("Did not leave the permission settings screen via $action") {
-                controller.currentBackStackEntry?.destination?.route == START_DESTINATION
+            waitUntil {
+                controller.currentDestination?.route == START_DESTINATION
             }
             assertTitleDoesNotExist()
         }
@@ -150,7 +127,7 @@ class BluetoothPermissionSettingsNavigationExtTest {
         val description: String,
         val perform: BluetoothPermissionSettingsScreenRule.(
             controller: TestNavHostController,
-            backPressedDispatcherOwner: () -> OnBackPressedDispatcherOwner?
+            backPressedDispatcherOwner: OnBackPressedDispatcherOwner?
         ) -> Unit
     ) {
         override fun toString(): String = description
@@ -163,56 +140,62 @@ class BluetoothPermissionSettingsNavigationExtTest {
                 runOnUiThread { controller.popBackStack() }
             },
             LeaveAction(description = "Back pressed dispatcher") { _, owner ->
-                runOnUiThread { owner()?.onBackPressedDispatcher?.onBackPressed() }
+                runOnUiThread { owner?.onBackPressedDispatcher?.onBackPressed() }
             }
         )
     }
 
-    private fun BluetoothPermissionSettingsScreenRule.setNavContent():
-        () -> OnBackPressedDispatcherOwner? {
-        var owner: OnBackPressedDispatcherOwner? = null
+    private fun BluetoothPermissionSettingsScreenRule.setNavContent() {
         setContent {
-            owner = LocalOnBackPressedDispatcherOwner.current
-            controller = TestNavHostController(LocalContext.current).apply {
-                navigatorProvider.addNavigator(ComposeNavigator())
-                navigatorProvider.addNavigator(DialogNavigator())
-                addOnDestinationChangedListener(onDestinationChangedListener)
-            }
-
-            CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
-                Render()
-            }
+            controller = prepareController(LocalContext.current)
+            onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
+            Render()
         }
-        return { owner }
     }
 
-    private fun BluetoothPermissionSettingsScreenRule.navigateToPermissionSettings() {
-        onNodeWithText("Navigate").onParent().performClick()
-        waitUntil { hasNavigatedToBluetoothPermissionSettings }
+    private fun BluetoothPermissionSettingsScreenRule.enterPermissionSettings() {
+        onNode(hasText(ENTER_HOLDER_JOURNEY) and hasClickAction()).performClick()
+        waitForIdle()
+        onNode(hasText(OPEN_PERMISSION_SETTINGS) and hasClickAction()).performClick()
+        waitUntil {
+            controller.currentDestination?.hasRoute<BluetoothPermissionSettingsRoute>() == true
+        }
         waitForIdle()
     }
 
     @Composable
     private fun Render() {
-        NavHost(
-            navController = controller,
-            startDestination = START_DESTINATION
-        ) {
-            composable(START_DESTINATION) {
-                Button(
-                    onClick = {
-                        controller.navigateToBluetoothPermissionSettings()
-                    }
+        CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
+            GdsTheme {
+                NavHost(
+                    navController = controller,
+                    startDestination = START_DESTINATION
                 ) {
-                    Text("Navigate")
+                    composable(START_DESTINATION) {
+                        Button(onClick = { controller.navigate(HolderRoutes) }) {
+                            Text(ENTER_HOLDER_JOURNEY)
+                        }
+                    }
+
+                    composable<HolderRoutes> {
+                        Button(
+                            onClick = {
+                                controller.navigateToBluetoothPermissionSettings {
+                                    popUpTo<HolderRoutes> { inclusive = true }
+                                }
+                            }
+                        ) { Text(OPEN_PERMISSION_SETTINGS) }
+                    }
+
+                    configureBluetoothPermissionSettings()
                 }
             }
-
-            configureBluetoothPermissionSettings()
         }
     }
 
     private companion object {
         const val START_DESTINATION = "Unit test"
+        const val ENTER_HOLDER_JOURNEY = "Enter holder journey"
+        const val OPEN_PERMISSION_SETTINGS = "Open permission settings"
     }
 }

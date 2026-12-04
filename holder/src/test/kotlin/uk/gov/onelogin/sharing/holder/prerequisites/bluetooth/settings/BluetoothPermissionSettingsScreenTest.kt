@@ -114,8 +114,7 @@ class BluetoothPermissionSettingsScreenTest {
         composeTestRule.run {
             setContent { Render() }
             performGoToSettingsClick()
-            waitUntil { launchedAction != null }
-            assertEquals(PrerequisiteAction.OpenAppPermissions, launchedAction)
+            waitUntil { launchedAction == PrerequisiteAction.OpenAppPermissions }
             waitUntil { analyticsLogger.size >= 2 }
         }
         assertThat(
