@@ -107,10 +107,4 @@ internal class GattServerCallback(
             GattServerCallbackEvent.MtuChanged(device, mtu)
         )
     }
-
-    override fun onNotificationSent(device: BluetoothDevice, status: Int) {
-        gatGattEventEmitter.emit(
-            GattServerCallbackEvent.NotificationSent(device, status)
-        )
-    }
 }

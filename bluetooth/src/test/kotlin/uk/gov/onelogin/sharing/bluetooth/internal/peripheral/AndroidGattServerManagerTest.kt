@@ -19,16 +19,11 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.util.UUID
-import kotlin.math.log
 import kotlin.test.Test
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -42,8 +37,6 @@ import uk.gov.onelogin.sharing.bluetooth.internal.central.FakeGattWriter
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids
 import uk.gov.onelogin.sharing.bluetooth.internal.core.LAST_PART
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MessageReassembler
-import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues
-import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues.MIN_MTU
 import uk.gov.onelogin.sharing.bluetooth.internal.core.NON_LAST_PART
 import uk.gov.onelogin.sharing.bluetooth.internal.core.SessionEndStates
 import uk.gov.onelogin.sharing.bluetooth.internal.peripheral.gattcallbacks.CharacteristicWriteRequestStub
@@ -405,16 +398,6 @@ class AndroidGattServerManagerTest {
         } returns null
     }
 
-    private fun connect(callbackSlot: CapturingSlot<BluetoothGattServerCallback>) {
-        manager.open(uuid)
-        callbackSlot.captured.onServiceAdded(BluetoothGatt.GATT_SUCCESS, fakeGattService)
-        callbackSlot.captured.onConnectionStateChange(
-            device,
-            BluetoothGatt.GATT_SUCCESS,
-            BluetoothProfile.STATE_CONNECTED
-        )
-    }
-
     @Test
     fun `emits no event when unknown opcode written to state characteristic`() = runTest {
         val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
@@ -655,9 +638,6 @@ class AndroidGattServerManagerTest {
             BluetoothGatt.GATT_SUCCESS,
             BluetoothProfile.STATE_CONNECTED
         )
-        fakeGattWriter.onNotify = {
-            callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
-        }
 
         val data = byteArrayOf(0x01, 0x02, 0x03)
         val result = manager.sendMessage(data)
@@ -688,9 +668,6 @@ class AndroidGattServerManagerTest {
                 BluetoothGatt.GATT_SUCCESS,
                 BluetoothProfile.STATE_CONNECTED
             )
-            fakeGattWriter.onNotify = {
-                callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
-            }
 
             val data = ByteArray(40) { it.toByte() } // forces 3 chunks
             val result = manager.sendMessage(data)
@@ -791,99 +768,6 @@ class AndroidGattServerManagerTest {
         val result = manager.sendMessage(byteArrayOf(0x01, 0x02))
 
         assert(!result)
-    }
-
-    @Test
-    fun `sendMessage returns true once all chunks have been sent`() = runTest {
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        connect(callbackSlot)
-        fakeGattWriter.onNotify = {
-            callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
-        }
-
-        val result = manager.sendMessage(ByteArray(MtuValues.dataChunkSize(MIN_MTU) * 3))
-
-        assertTrue(result)
-        assertEquals(3, fakeGattWriter.notifications)
-    }
-
-    @Test
-    fun `sendMessage waits for onNotificationSent before sending the next chunk`() = runTest {
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        connect(callbackSlot)
-
-        val send = async { manager.sendMessage(ByteArray(MtuValues.dataChunkSize(MIN_MTU) * 2)) }
-        runCurrent()
-        assertEquals(1, fakeGattWriter.notifications)
-
-        callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
-        runCurrent()
-        assertEquals(2, fakeGattWriter.notifications)
-
-        callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_SUCCESS)
-        assertTrue(send.await())
-    }
-
-    @Test
-    fun `sendMessage returns false when onNotificationSent reports failure`() = runTest {
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        connect(callbackSlot)
-        fakeGattWriter.onNotify = {
-            callbackSlot.captured.onNotificationSent(device, BluetoothGatt.GATT_FAILURE)
-        }
-
-        assertFalse(manager.sendMessage(byteArrayOf(1, 2, 3)))
-        assertEquals(1, fakeGattWriter.notifications)
-    }
-
-    @Test
-    fun `sendMessage returns false when onNotificationSent never arrives`() = runTest {
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        connect(callbackSlot)
-
-        assertFalse(manager.sendMessage(byteArrayOf(1, 2, 3)))
-        assert(AndroidGattServerManager.NOTIFICATION_SENT_TIMED_OUT in logger)
-    }
-
-    @Test
-    fun `sendMessage returns false immediately when the device disconnects mid-send`() = runTest {
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        connect(callbackSlot)
-
-        val send = async { manager.sendMessage(byteArrayOf(1, 2, 3)) }
-        runCurrent()
-        callbackSlot.captured.onConnectionStateChange(
-            device,
-            BluetoothGatt.GATT_SUCCESS,
-            BluetoothProfile.STATE_DISCONNECTED
-        )
-
-        assertFalse(send.await())
-    }
-
-    @Test
-    fun `sendMessage returns false when the notification can not be queued`() = runTest {
-        val fakeGattWriter = FakeGattWriter(success = false)
-        val manager = AndroidGattServerManager(
-            context = context,
-            bluetoothManager = bluetoothManager,
-            gattServiceFactory = { fakeGattService },
-            permissionsChecker = fakePermissionChecker,
-            logger = logger,
-            gattWriter = fakeGattWriter,
-            coroutineScope = testScope,
-            reassemblerFactory = reassemblerFactory
-        )
-        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
-        manager.open(uuid)
-        callbackSlot.captured.onServiceAdded(BluetoothGatt.GATT_SUCCESS, fakeGattService)
-        callbackSlot.captured.onConnectionStateChange(
-            device,
-            BluetoothGatt.GATT_SUCCESS,
-            BluetoothProfile.STATE_DISCONNECTED
-        )
-
-        assertFalse(manager.sendMessage(byteArrayOf(1, 2, 3)))
     }
 
     @Test

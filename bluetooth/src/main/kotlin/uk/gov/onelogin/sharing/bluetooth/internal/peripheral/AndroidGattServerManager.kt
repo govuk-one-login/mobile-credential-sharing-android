@@ -14,16 +14,12 @@ import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.GattServerError
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.GattServerEvent
@@ -90,8 +86,6 @@ class AndroidGattServerManager(
     @Volatile
     private var isTerminating = false
 
-    private val pendingNotification = AtomicReference<CompletableDeferred<Int>?>(null)
-
     private val reassembler: MessageReassembler =
         reassemblerFactory.create(maxReceiveBufferSize)
 
@@ -134,7 +128,6 @@ class AndroidGattServerManager(
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun close() {
-        pendingNotification.getAndSet(null)?.complete(BluetoothGatt.GATT_FAILURE)
         gattServer?.close()
         gattServer = null
         connectedDevice = null
@@ -157,9 +150,6 @@ class AndroidGattServerManager(
             is GattServerCallbackEvent.MtuChanged -> mtu = event.mtu
 
             is GattServerCallbackEvent.DescriptorWriteRequest -> handleDescriptorWriteRequest(event)
-
-            is GattServerCallbackEvent.NotificationSent ->
-                pendingNotification.getAndSet(null)?.complete(event.status)
         }
     }
 
@@ -267,7 +257,6 @@ class AndroidGattServerManager(
                     return
                 }
                 connectedDevice = null
-                pendingNotification.getAndSet(null)?.complete(BluetoothGatt.GATT_FAILURE)
                 GattServerEvent.Disconnected(address, isSessionEnd)
             }
 
@@ -407,70 +396,17 @@ class AndroidGattServerManager(
             ?.getCharacteristic(SERVER_2_CLIENT_UUID) ?: return false
 
         return sendChunkedMessage(data, mtu, logger) { chunk ->
-            notifyAndAwaitSent(server, device, characteristic, chunk)
-        }
-    }
-
-    /**
-     * Notifies [chunk] and suspends until the stack reports it set via onNotificationSent.
-     *
-     * Android only allows one notification in flight at any one time, so each chunk waits for its
-     * callback before the next chunk is queued. [sendMessage] only returns `true` once the whole
-     * message has been sent, not just queued.
-     */
-    private suspend fun notifyAndAwaitSent(
-        server: BluetoothGattServer,
-        device: BluetoothDevice,
-        characteristic: BluetoothGattCharacteristic,
-        chunk: ByteArray
-    ): Boolean {
-        val sent = CompletableDeferred<Int>()
-        pendingNotification.set(sent)
-
-        val queued = gattWriter.notifyAndWriteToClientCharacteristic(
-            server,
-            device,
-            characteristic,
-            chunk
-        )
-
-        if (!queued) {
-            pendingNotification.compareAndSet(sent, null)
-            return false
-        }
-
-        val status = withTimeoutOrNull(NOTIFICATION_SENT_TIMEOUT) { sent.await() }
-        pendingNotification.compareAndSet(sent, null)
-
-        return when (status) {
-            BluetoothGatt.GATT_SUCCESS -> true
-
-            null -> {
-                logger.error(
-                    logTag,
-                    NOTIFICATION_SENT_TIMED_OUT,
-                    LoggerException(NOTIFICATION_SENT_TIMED_OUT)
-                )
-                false
-            }
-
-            else -> {
-                val message = "onNotificationSent failed with status $status"
-                logger.error(logTag, message, LoggerException(message))
-                false
-            }
+            gattWriter.notifyAndWriteToClientCharacteristic(
+                server,
+                device,
+                characteristic,
+                chunk
+            )
         }
     }
 
     companion object {
         /** Default maximum receive buffer size for the holder role. */
         const val DEFAULT_MAX_RECEIVE_BUFFER_SIZE: Int = 64 * 1024
-
-        /**
-         * How long to wait before treating a chunk as failed.
-         */
-        internal val NOTIFICATION_SENT_TIMEOUT = 5.seconds
-
-        internal const val NOTIFICATION_SENT_TIMED_OUT = "Timed out waiting for onNotificationSent"
     }
 }
