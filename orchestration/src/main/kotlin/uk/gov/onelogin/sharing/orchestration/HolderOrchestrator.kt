@@ -474,7 +474,7 @@ class HolderOrchestrator(
     override fun dismissJourney() {
         val session = sessionFlow.value
         when (session.currentState.value) {
-            // leaving before the verifier resolves: tear down immediately (no GATT End)
+            // leaving before the verifier resolves: notify the verifier (GATT End) and tear down
             is HolderSessionState.AwaitingVerifierResolution ->
                 resolveDetailsShared(notifyVerifier = true)
 
