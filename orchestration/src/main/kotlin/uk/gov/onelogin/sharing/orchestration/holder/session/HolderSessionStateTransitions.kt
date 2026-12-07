@@ -44,6 +44,7 @@ val validHolderTransitions: HolderSessionStateTransitions = mapOf(
     NotStarted::class to setOf(
         Preflight::class,
         ReadyToPresent::class,
+        Cancelled::class,
         Failed::class
     ),
     Preflight::class to setOf(

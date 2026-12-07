@@ -29,6 +29,8 @@ class FakeOrchestrator(
 
     override val holderSessionState: StateFlow<HolderSessionState> = initialHolderState
     override val verifierSessionState: StateFlow<VerifierSessionState> = initialVerifierState
+    var dismissCount: Int = 0
+        private set
 
     override suspend fun processQrCode(qrCode: String?) {
         when (val result = parser.parse(qrCode)) {
@@ -57,6 +59,11 @@ class FakeOrchestrator(
 
     override fun cancel() {
         cancelCount++
+    }
+
+    override fun dismiss() {
+        dismissCount++
+        initialHolderState.value = HolderSessionState.NotStarted
     }
 
     override suspend fun confirmConsent() {
