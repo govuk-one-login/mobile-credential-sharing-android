@@ -4,13 +4,10 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import kotlin.test.Test
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.contains
-import org.hamcrest.Matchers.hasItem
-import org.hamcrest.Matchers.not
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestParameterInjector
@@ -18,8 +15,6 @@ import org.robolectric.annotation.Config
 import uk.gov.android.ui.theme.m3.GdsTheme
 import uk.gov.logging.analytics.FakeAnalyticsLogger
 import uk.gov.onelogin.sharing.core.MainDispatcherRule
-import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 
 @RunWith(RobolectricTestParameterInjector::class)
 class BleRestrictedScreenTest {
@@ -30,20 +25,11 @@ class BleRestrictedScreenTest {
     @get:Rule(order = 1)
     val screenRule = BleRestrictedScreenRule()
 
-    private val orchestrator by lazy {
-        FakeOrchestrator(
-            initialHolderState = MutableStateFlow(
-                HolderSessionState.Preflight(missingPrerequisites = emptyList())
-            )
-        )
-    }
-
     private val analyticsLogger by lazy { FakeAnalyticsLogger() }
 
     private val viewModel by lazy {
         BleRestrictedViewModel(
             analyticsLogger = analyticsLogger,
-            orchestrator = orchestrator,
             dispatcher = dispatcherRule.testDispatcher
         )
     }
@@ -88,7 +74,6 @@ class BleRestrictedScreenTest {
             waitUntil { analyticsLogger.size == 2 }
         }
 
-        assertThat(orchestrator.resetCount, equalTo(1))
         assertThat(
             analyticsLogger,
             contains(
@@ -111,10 +96,8 @@ class BleRestrictedScreenTest {
             performGoBackClick()
 
             waitUntil { analyticsLogger.size == 2 }
-            waitUntil { orchestrator.resetCount == 1 }
         }
 
-        assertThat(orchestrator.resetCount, equalTo(1))
         assertThat(
             analyticsLogger,
             contains(
@@ -139,14 +122,10 @@ class BleRestrictedScreenTest {
                 backPressedDispatcher?.onBackPressedDispatcher?.onBackPressed()
             }
 
-            waitUntil("Didn't call `orchestrator.reset()` via the view model!") {
-                orchestrator.resetCount == 1
-            }
             waitUntil("Didn't call the 'onGoBackToDocuments' lambda!") { dismissed }
         }
 
         assertThat(dismissed, equalTo(true))
-        assertThat(orchestrator.resetCount, equalTo(1))
     }
 
     @Test

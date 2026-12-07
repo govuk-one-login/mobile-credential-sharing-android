@@ -1,7 +1,6 @@
 package uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors
 
 import android.content.Context
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +52,6 @@ class BleRestrictedNavigationTest {
             BleRestrictedViewModel::class to {
                 BleRestrictedViewModel(
                     analyticsLogger = FakeAnalyticsLogger(),
-                    orchestrator = orchestrator,
                     dispatcher = dispatcherRule.testDispatcher
                 )
             }
