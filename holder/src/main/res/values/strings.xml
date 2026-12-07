@@ -108,4 +108,9 @@
     <string name="come_back_to_this_app_and_continue">Come back to this app to continue sharing.</string>
     <string name="you_will_not_connect_with_a_device_yet">You will not connect with a device yet.</string>
     <string name="go_to_phone_settings">Go to phone settings</string>
+
+    <!-- QR Screenshot Alert -->
+    <string name="qr_screenshot_alert_title" translatable="true">You cannot use a screenshot</string>
+    <string name="qr_screenshot_alert_body" translatable="true">You need to show the QR code in the app. A screenshot of it will not work.</string>
+    <string name="qr_screenshot_alert_ok_button" translatable="true">OK</string>
 </resources>

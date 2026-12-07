@@ -19,6 +19,7 @@ import uk.gov.onelogin.sharing.core.presentation.preview.PreviewContent
 import uk.gov.onelogin.sharing.holder.R
 import uk.gov.onelogin.sharing.holder.qrcode.component.LandscapeQrContent
 import uk.gov.onelogin.sharing.holder.qrcode.component.PortraitQrContent
+import uk.gov.onelogin.sharing.holder.qrcode.component.QrScreenshotAlert
 
 @Composable
 fun QrCodeScreen(modifier: Modifier = Modifier, viewModel: QrCodeViewModel = metroViewModel()) {
@@ -34,10 +35,21 @@ fun QrCodeScreen(modifier: Modifier = Modifier, viewModel: QrCodeViewModel = met
         viewModel.sendScreenEvent(context.getEnglishString(titleRes))
     }
 
+    ScreenCaptureEffect(onScreenCapture = viewModel::onScreenshotTaken)
+
     QrContent(
         uiState = uiState,
         modifier = modifier
     )
+
+    val showScreenshotAlert by viewModel.showScreenshotAlert.collectAsStateWithLifecycle()
+    if (showScreenshotAlert) {
+        val okButtonRes = R.string.qr_screenshot_alert_ok_button
+        QrScreenshotAlert(
+            onOk = { viewModel.onScreenshotAlertOk(context.getEnglishString(okButtonRes)) },
+            onDismissRequest = viewModel::onScreenshotAlertDismissed
+        )
+    }
 }
 
 @Composable

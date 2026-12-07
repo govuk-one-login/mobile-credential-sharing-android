@@ -211,6 +211,28 @@ enum class TranslatableStringsData(
             "cy" to "Parhau gyda’r gwiriad"
         )
     ),
+    QR_SCREENSHOT_ALERT_TITLE(
+        resourceId = R.string.qr_screenshot_alert_title,
+        translations = mapOf(
+            "en" to "You cannot use a screenshot",
+            "cy" to "Ni allwch ddefnyddio sgrînlun"
+        )
+    ),
+    QR_SCREENSHOT_ALERT_BODY(
+        resourceId = R.string.qr_screenshot_alert_body,
+        translations = mapOf(
+            "en" to "You need to show the QR code in the app. A screenshot of it will not work.",
+            "cy" to "Mae angen i chi ddangos y cod QR yn yr ap. " +
+                "Ni fydd sgrînlun ohono yn gweithio."
+        )
+    ),
+    QR_SCREENSHOT_ALERT_OK_BUTTON(
+        resourceId = R.string.qr_screenshot_alert_ok_button,
+        translations = mapOf(
+            "en" to "OK",
+            "cy" to "OK"
+        )
+    ),
     THE_PERSON_DOING_THE_CHECK(
         resourceId = R.string.the_person_doing_the_check_asked_for_details_not_on_your_documents,
         translations = mapOf(
