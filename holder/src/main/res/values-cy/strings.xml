@@ -105,4 +105,9 @@
 
     <string name="holder_sharing_details_label">Rhannu eich manylion</string>
     <string name="holder_getting_details_label">Casglu rhestr o fanylion</string>
+
+    <!-- QR Screenshot Alert -->
+    <string name="qr_screenshot_alert_title">Ni allwch ddefnyddio sgrînlun</string>
+    <string name="qr_screenshot_alert_body">Mae angen i chi ddangos y cod QR yn yr ap. Ni fydd sgrînlun ohono yn gweithio.</string>
+    <string name="qr_screenshot_alert_ok_button">OK</string>
 </resources>
