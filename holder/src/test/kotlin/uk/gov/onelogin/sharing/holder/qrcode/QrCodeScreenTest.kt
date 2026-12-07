@@ -1,13 +1,21 @@
 package uk.gov.onelogin.sharing.holder.qrcode
 
+import android.app.Activity
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -243,20 +251,25 @@ class QrCodeScreenTest {
     }
 
     @Test
-    fun `Screenshot alert is not shown by default`() = runTest(dispatcherRule.testDispatcher) {
-        composeTestRule.run {
-            setContent { Render() }
-            assertScreenshotAlertDoesNotExist()
-        }
-    }
-
-    @Test
-    fun `Taking a screenshot shows the alert over the QR code`() =
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `A screenshot reported by the device shows the alert over the QR code`() =
         runTest(dispatcherRule.testDispatcher) {
+            val screenCaptureCallback = slot<Activity.ScreenCaptureCallback>()
+            val activity = mockk<Activity>(relaxed = true)
+            every {
+                activity.registerScreenCaptureCallback(any(), capture(screenCaptureCallback))
+            } just Runs
+
             composeTestRule.run {
-                setContent { Render() }
-                viewModel.onScreenshotTaken()
+                setContent {
+                    CompositionLocalProvider(LocalActivity provides activity) { Render() }
+                }
+                assertScreenshotAlertDoesNotExist()
+
+                screenCaptureCallback.captured.onScreenCaptured()
+
                 assertScreenshotAlertIsDisplayed()
+                assertQrCodeIsDisplayed()
             }
         }
 
@@ -293,16 +306,6 @@ class QrCodeScreenTest {
                 Espresso.pressBack()
 
                 assertScreenshotAlertDoesNotExist()
-                assertQrCodeIsDisplayed()
-            }
-        }
-
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
-    fun `Registers for screen capture callbacks on Android 14`() =
-        runTest(dispatcherRule.testDispatcher) {
-            composeTestRule.run {
-                setContent { Render() }
                 assertQrCodeIsDisplayed()
             }
         }
