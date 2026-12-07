@@ -223,16 +223,12 @@ sealed class HolderSessionState :
                 BLUETOOTH_TURNED_OFF
             }
 
-            fun analyseFailureReason(): FailureReason =
-                if (isUnrecoverableBluetoothPrerequisite()) {
-                    FailureReason.BLUETOOTH_RESTRICTED
-                } else if (isBluetoothConnectionError()) {
-                    FailureReason.BLUETOOTH_CONNECTION_ERROR
-                } else if (isBluetoothTurnedOff()) {
-                    FailureReason.BLUETOOTH_TURNED_OFF
-                } else {
-                    FailureReason.GENERIC
-                }
+            fun analyseFailureReason(): FailureReason = when {
+                isUnrecoverableBluetoothPrerequisite() -> FailureReason.BLUETOOTH_RESTRICTED
+                isBluetoothConnectionError() -> FailureReason.BLUETOOTH_CONNECTION_ERROR
+                isBluetoothTurnedOff() -> FailureReason.BLUETOOTH_TURNED_OFF
+                else -> FailureReason.GENERIC
+            }
 
             /**
              * `true` when this failure is an

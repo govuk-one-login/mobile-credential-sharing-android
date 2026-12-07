@@ -6,13 +6,11 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
-import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
 import uk.gov.onelogin.sharing.core.HolderUiScope
-import uk.gov.onelogin.sharing.holder.error.NavigationEvent
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorAnalyticsEvents.bleOffHolderBack
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorAnalyticsEvents.bleOffHolderContinue
 import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorAnalyticsEvents.bleOffHolderErrorScreen
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -25,20 +23,14 @@ class BleOffHolderErrorViewModel(
     private val orchestrator: Orchestrator.Holder
 ) : ViewModel() {
 
-    private val _navigationEvent = MutableSharedFlow<NavigationEvent?>()
-    val navigationEvent: SharedFlow<NavigationEvent?> = _navigationEvent
-
-    fun onGoBackToDocuments() = viewModelScope.launch {
-        _navigationEvent.emit(NavigationEvent.ExitJourney)
-    }
-
     fun onContinue() = viewModelScope.launch {
+        analyticsLogger.bleOffHolderContinue()
         orchestrator.reset()
         orchestrator.start()
     }
 
-    fun sendButtonEvent(name: String) = viewModelScope.launch {
-        analyticsLogger.buttonEvent(name)
+    fun onBack() = viewModelScope.launch {
+        analyticsLogger.bleOffHolderBack()
     }
 
     fun sendScreenEvent(name: String) = viewModelScope.launch {

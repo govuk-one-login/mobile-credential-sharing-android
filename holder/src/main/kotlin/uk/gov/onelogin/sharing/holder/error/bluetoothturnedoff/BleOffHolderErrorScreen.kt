@@ -36,9 +36,6 @@ internal fun BleOffHolderErrorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val navigationEvent by viewModel.navigationEvent.collectAsStateWithLifecycle(
-        initialValue = null
-    )
 
     val metrics = rememberMetricsStateHolder()
     LaunchedEffect(Unit) {
@@ -53,24 +50,6 @@ internal fun BleOffHolderErrorScreen(
         }
     }
 
-    BleOffErrorScreenContent(
-        modifier = modifier,
-        navigationEvent = navigationEvent,
-        onContinueClick = viewModel::onContinue,
-        onGoBackToDocumentsClick = viewModel::onGoBackToDocuments,
-        onUpdateNavigationEvent = viewModel::sendButtonEvent
-    )
-}
-
-@Composable
-internal fun BleOffErrorScreenContent(
-    modifier: Modifier = Modifier,
-    navigationEvent: NavigationEvent? = null,
-    onContinueClick: () -> Unit = {},
-    onGoBackToDocumentsClick: () -> Unit = {},
-    onUpdateNavigationEvent: (String) -> Unit = {}
-) {
-    val context = LocalContext.current
     val mainScope = rememberCoroutineScope { Dispatchers.Main }
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
 
@@ -80,13 +59,22 @@ internal fun BleOffErrorScreenContent(
         }
     }
 
-    HandleNavigationEvent(
-        navigationEvent = navigationEvent,
-        context = context,
-        onUpdateNavigationEvent = onUpdateNavigationEvent,
-        onExitJourney = onExitJourney
+    BleOffErrorScreenContent(
+        modifier = modifier,
+        onContinueClick = viewModel::onContinue,
+        onBackClick = {
+            viewModel.onBack()
+            onExitJourney()
+        }
     )
+}
 
+@Composable
+internal fun BleOffErrorScreenContent(
+    modifier: Modifier = Modifier,
+    onContinueClick: () -> Unit = {},
+    onBackClick: () -> Unit = {}
+) {
     ErrorScreen(
         modifier = modifier,
         icon = errorIconContent,
@@ -113,7 +101,7 @@ internal fun BleOffErrorScreenContent(
             GdsButton(
                 text = stringResource(R.string.cancel_and_go_back_to_documents),
                 buttonType = ButtonTypeV2.Secondary(),
-                onClick = onGoBackToDocumentsClick,
+                onClick = onBackClick,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -125,8 +113,7 @@ internal fun BleOffErrorScreenContent(
 internal fun BleOffHolderErrorScreenPreview() {
     GdsTheme {
         BleOffErrorScreenContent(
-            modifier = Modifier.fillMaxSize(),
-            navigationEvent = null
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
