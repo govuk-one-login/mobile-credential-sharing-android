@@ -28,4 +28,12 @@ interface HolderSession :
             update(current.copy(presentation = updated))
         }
     }
+
+    fun updateConsentPresentation(transform: (ConsentPresentation) -> ConsentPresentation) {
+        val current = currentState.value as? HolderSessionState.AwaitingUserConsent ?: return
+        val updated = transform(current.presentation)
+        if (updated != current.presentation) {
+            update(current.copy(presentation = updated))
+        }
+    }
 }

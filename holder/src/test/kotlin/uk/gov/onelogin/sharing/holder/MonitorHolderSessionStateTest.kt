@@ -14,6 +14,9 @@ import com.google.testing.junit.testparameterinjector.TestParameters
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.mockk.mockk
+import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +27,7 @@ import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.awaitingUserConsentStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
 
 @RunWith(RobolectricTestParameterInjector::class)
@@ -208,6 +212,31 @@ class MonitorHolderSessionStateTest {
             )
             assert(controller.currentBackStack.value.size == backStackSize)
         }
+    }
+
+    @Test
+    fun `Consent updates do not trigger repeat navigation`() = runTest {
+        val consent = awaitingUserConsentStub as HolderSessionState.AwaitingUserConsent
+        val busyConsent = consent.copy(
+            presentation = consent.presentation.copy(isBusy = true)
+        )
+
+        val states = flowOf(
+            HolderSessionState.ProcessingEstablishment(),
+            consent,
+            busyConsent,
+            consent,
+            HolderSessionState.ProcessingResponse()
+        ).ignoreConsentUpdates().toList()
+
+        assertEquals(
+            listOf(
+                HolderSessionState.ProcessingEstablishment(),
+                consent,
+                HolderSessionState.ProcessingResponse()
+            ),
+            states
+        )
     }
 
     @Composable

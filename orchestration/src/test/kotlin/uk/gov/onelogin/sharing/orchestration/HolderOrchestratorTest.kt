@@ -2695,4 +2695,42 @@ class HolderOrchestratorTest {
 
             assertEquals(listOf("stop", "start"), operations)
         }
+
+    @Test
+    fun `consent is busy while signing and is re-enabled after a recoverable failure`() = runTest {
+        val consentGate = CompletableDeferred<Unit>()
+        val peripheralTransport = FakePeripheralBluetoothTransport()
+        val orchestrator = createOrchestrator(
+            peripheralBluetoothTransport = peripheralTransport,
+            holderCryptoService = FakeHolderCryptoService(),
+            confirmConsentUseCase = FakeConfirmConsentUseCase(
+                exception = CredentialSigningException.Recoverable(),
+                gate = consentGate
+            )
+        )
+        fun isBusy(): Boolean {
+            val state = orchestrator.holderSessionState.value
+            return (state as HolderSessionState.AwaitingUserConsent).presentation.isBusy
+        }
+
+        backgroundScope.launch { orchestrator.holderSessionState.collect { } }
+        orchestrator.start()
+        advanceUntilIdle()
+
+        peripheralTransport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
+        peripheralTransport.emitState(
+            PeripheralBluetoothState.MessageReceived(byteArrayOf(1, 2, 3))
+        )
+        advanceUntilIdle()
+
+        orchestrator.confirmConsent()
+        advanceUntilIdle()
+        assertEquals("Busy while signing", true, isBusy())
+
+        consentGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Re-enabled after recoverable failure", false, isBusy())
+
+        assert("Cannot complete transition" !in logger)
+    }
 }
