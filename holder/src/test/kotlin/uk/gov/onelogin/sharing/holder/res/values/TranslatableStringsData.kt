@@ -215,7 +215,7 @@ enum class TranslatableStringsData(
         resourceId = R.string.qr_screenshot_alert_title,
         translations = mapOf(
             "en" to "You cannot use a screenshot",
-            "cy" to "Ni allwch ddefnyddio sgrînlun"
+            "cy" to "Ni allwch ddefnyddio sgrinlun"
         )
     ),
     QR_SCREENSHOT_ALERT_BODY(
@@ -223,7 +223,7 @@ enum class TranslatableStringsData(
         translations = mapOf(
             "en" to "You need to show the QR code in the app. A screenshot of it will not work.",
             "cy" to "Mae angen i chi ddangos y cod QR yn yr ap. " +
-                "Ni fydd sgrînlun ohono yn gweithio."
+                "Ni fydd sgrinlun ohono yn gweithio."
         )
     ),
     QR_SCREENSHOT_ALERT_OK_BUTTON(
