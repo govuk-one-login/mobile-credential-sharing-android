@@ -23,7 +23,6 @@ import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavi
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.navigateToGetReadyToShare
 import uk.gov.onelogin.sharing.holder.loading.LoadingNavigationExt.navigateToLoadingScreen
 import uk.gov.onelogin.sharing.holder.loading.LoadingScreenType
-import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesNavigationExt.navigateToHolderPrerequisitesScreen
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothNavigationExt.navigateToTurnOnBluetooth
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedNavigationExt.navigateToDeviceBleDenied
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedNavigationExt.navigateToBleRestricted
@@ -110,16 +109,6 @@ internal suspend fun convertSessionStateToNavigation(
     }
 
     when (state) {
-        HolderSessionState.NotStarted -> {
-            {
-                if (!isOnQrScreen()) {
-                    navController.navigateToHolderPrerequisitesScreen {
-                        exitJourneyOptions()
-                    }
-                }
-            }
-        }
-
         is HolderSessionState.Preflight -> {
             convertPreflightStateToNavigation(state, navController, exitJourneyOptions)
         }
@@ -180,10 +169,11 @@ internal suspend fun convertSessionStateToNavigation(
         }
 
         HolderSessionState.Complete.Expired,
+        HolderSessionState.NotStarted,
         HolderSessionState.ReadyToPresent,
         HolderSessionState.SendingTermination
         -> {
-            // Do nothing with UI-less states
+            // The graph supplies the initial route. These states leave the current route in place.
             {}
         }
     }

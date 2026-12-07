@@ -8,19 +8,20 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.annotation.UiThreadTest
 import com.google.testing.junit.testparameterinjector.TestParameters
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.mockk.mockk
+import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestParameterInjector
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
-import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -137,7 +138,7 @@ class MonitorHolderSessionStateTest {
 
     @Test
     @UiThreadTest
-    fun `NotStarted when not presenting navigates to the Prerequisites screen`() = runTest {
+    fun `NotStarted does not navigate away before the journey exits`() = runTest {
         composeTestRule.run {
             setContent {
                 context = LocalContext.current
@@ -149,18 +150,16 @@ class MonitorHolderSessionStateTest {
                 Render(viewModelFactory)
             }
 
-            // From the journey start (not on the QR screen), NotStarted still routes to
-            // Prerequisites as normal.
+            controller.navigate("result")
+            assertEquals("result", controller.currentDestination?.route)
+
             convertSessionStateToNavigation(
                 context = context,
                 navController = controller,
                 state = HolderSessionState.NotStarted
             ).invoke()
 
-            waitUntil {
-                controller.currentBackStackEntry?.destination
-                    ?.route == HolderPrerequisitesRoute::class.qualifiedName
-            }
+            assertEquals("result", controller.currentDestination?.route)
         }
     }
 
@@ -220,6 +219,7 @@ class MonitorHolderSessionStateTest {
                 startDestination = HolderRoutes
             ) {
                 configureHolderRoutes()
+                composable("result") { }
             }
         }
     }

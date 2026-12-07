@@ -1,12 +1,17 @@
 package uk.gov.onelogin.sharing.holder.awaitingresolution
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestParameterInjector
 import uk.gov.onelogin.sharing.core.MainDispatcherRule
+import uk.gov.onelogin.sharing.holder.success.HolderSuccessViewModel
+import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 
 @RunWith(RobolectricTestParameterInjector::class)
 class AwaitingVerifierResolutionScreenTest {
@@ -16,6 +21,9 @@ class AwaitingVerifierResolutionScreenTest {
 
     @get:Rule
     val composeTestRule = AwaitingVerifierResolutionScreenRule()
+
+    private val orchestrator = FakeOrchestrator()
+    private val viewModel = HolderSuccessViewModel(orchestrator)
 
     @Test
     fun `Title is displayed`() = runTest {
@@ -35,9 +43,24 @@ class AwaitingVerifierResolutionScreenTest {
         composeTestRule.assertTitleIsDisplayed()
     }
 
+    @Test
+    fun `Go back to documents dismisses the approved result once without resetting`() = runTest {
+        var exitRequests = 0
+        composeTestRule.setContent {
+            Render(onExit = { exitRequests++ })
+        }
+
+        composeTestRule.onNodeWithText("Go back to documents").performClick()
+        composeTestRule.waitUntil { exitRequests > 0 }
+
+        assertEquals(1, exitRequests)
+        assertEquals(1, orchestrator.dismissCount)
+        assertEquals(0, orchestrator.resetCount)
+    }
+
     @Composable
-    private fun Render() {
-        AwaitingVerifierResolutionScreen()
+    private fun Render(onExit: () -> Unit = {}) {
+        AwaitingVerifierResolutionScreen(onExitJourney = onExit, viewModel = viewModel)
     }
 
     @Composable

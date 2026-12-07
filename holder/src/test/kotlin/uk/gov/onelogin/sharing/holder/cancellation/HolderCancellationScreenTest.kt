@@ -20,7 +20,7 @@ class HolderCancellationScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private var hasResetJourney = false
+    private var exitRequests = 0
 
     private val orchestrator by lazy {
         FakeOrchestrator(
@@ -41,13 +41,15 @@ class HolderCancellationScreenTest {
     }
 
     @Test
-    fun `Calls 'onCancel' when launching the screen`() = runTest {
+    fun `Leaves the cancelled journey once without resetting`() = runTest {
         composeTestRule.run {
             setContent { Render() }
-            waitUntil { hasResetJourney }
+            waitUntil { exitRequests > 0 }
+            assertThat(exitRequests, equalTo(1))
+            assertThat(orchestrator.dismissCount, equalTo(1))
             assertThat(
                 orchestrator.resetCount,
-                equalTo(1)
+                equalTo(0)
             )
         }
     }
@@ -57,7 +59,7 @@ class HolderCancellationScreenTest {
         content: @Composable () -> Unit = {
             HolderCancellationScreen(
                 viewModel = viewModel,
-                onCancelJourney = { hasResetJourney = true }
+                onCancelJourney = { exitRequests++ }
             )
         }
     ) {

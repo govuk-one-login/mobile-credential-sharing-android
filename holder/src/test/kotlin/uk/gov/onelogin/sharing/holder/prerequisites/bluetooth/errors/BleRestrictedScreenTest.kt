@@ -76,7 +76,7 @@ class BleRestrictedScreenTest {
     }
 
     @Test
-    fun `Tapping Go back to documents resets the journey and dismisses`() = runTest {
+    fun `Tapping Go back to documents dismisses without resetting`() = runTest {
         var dismissed = false
         screenRule.run {
             setContent { Render(onGoBackToDocuments = { dismissed = true }) }
@@ -88,7 +88,8 @@ class BleRestrictedScreenTest {
             waitUntil { analyticsLogger.size == 2 }
         }
 
-        assertThat(orchestrator.resetCount, equalTo(1))
+        assertThat(orchestrator.dismissCount, equalTo(1))
+        assertThat(orchestrator.resetCount, equalTo(0))
         assertThat(
             analyticsLogger,
             contains(
@@ -99,7 +100,7 @@ class BleRestrictedScreenTest {
     }
 
     @Test
-    fun `Tapping Go back with default callback resets the journey without crashing`() = runTest {
+    fun `Tapping Go back with a default callback does not reset`() = runTest {
         screenRule.run {
             setContent {
                 GdsTheme {
@@ -111,10 +112,10 @@ class BleRestrictedScreenTest {
             performGoBackClick()
 
             waitUntil { analyticsLogger.size == 2 }
-            waitUntil { orchestrator.resetCount == 1 }
         }
 
-        assertThat(orchestrator.resetCount, equalTo(1))
+        assertThat(orchestrator.dismissCount, equalTo(1))
+        assertThat(orchestrator.resetCount, equalTo(0))
         assertThat(
             analyticsLogger,
             contains(
@@ -125,7 +126,7 @@ class BleRestrictedScreenTest {
     }
 
     @Test
-    fun `System back resets the journey and dismisses resets state`() = runTest {
+    fun `System back dismisses without resetting`() = runTest {
         var dismissed = false
         var backPressedDispatcher: OnBackPressedDispatcherOwner? = null
         screenRule.run {
@@ -139,14 +140,12 @@ class BleRestrictedScreenTest {
                 backPressedDispatcher?.onBackPressedDispatcher?.onBackPressed()
             }
 
-            waitUntil("Didn't call `orchestrator.reset()` via the view model!") {
-                orchestrator.resetCount == 1
-            }
             waitUntil("Didn't call the 'onGoBackToDocuments' lambda!") { dismissed }
         }
 
         assertThat(dismissed, equalTo(true))
-        assertThat(orchestrator.resetCount, equalTo(1))
+        assertThat(orchestrator.dismissCount, equalTo(1))
+        assertThat(orchestrator.resetCount, equalTo(0))
     }
 
     @Test

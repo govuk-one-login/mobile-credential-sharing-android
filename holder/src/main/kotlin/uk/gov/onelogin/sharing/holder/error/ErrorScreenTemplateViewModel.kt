@@ -22,13 +22,19 @@ class ErrorScreenTemplateViewModel(
     private val orchestrator: Orchestrator.Holder
 ) : ViewModel() {
 
-    private val _navigationEvent = MutableSharedFlow<NavigationEvent?>()
+    private val _navigationEvent = MutableSharedFlow<NavigationEvent?>(replay = 1)
     val navigationEvent: SharedFlow<NavigationEvent?> = _navigationEvent
+    private var exitRequested = false
 
     fun exit() = viewModelScope.launch {
-        orchestrator.reset()
+        if (exitRequested) return@launch
+
+        exitRequested = true
+        dismiss()
         _navigationEvent.emit(NavigationEvent.ExitJourney)
     }
+
+    internal fun dismiss() = orchestrator.dismiss()
 
     fun sendButtonEvent(name: String) = viewModelScope.launch {
         analyticsLogger.buttonEvent(name)

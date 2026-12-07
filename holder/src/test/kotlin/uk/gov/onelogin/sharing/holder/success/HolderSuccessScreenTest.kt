@@ -21,6 +21,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.mockk.mockk
+import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -51,10 +52,7 @@ class HolderSuccessScreenTest {
     private val viewModelFactory: MetroViewModelFactory = mockk(relaxed = true)
 
     private val viewModel by lazy {
-        HolderSuccessViewModel(
-            orchestrator = orchestrator,
-            dispatcher = dispatcherRule.testDispatcher
-        )
+        HolderSuccessViewModel(orchestrator)
     }
 
     @Test
@@ -84,42 +82,42 @@ class HolderSuccessScreenTest {
     }
 
     @Test
-    fun `Back button resets the journey`() = runTest(dispatcherRule.testDispatcher) {
-        composeTestRule.run {
-            var backPressedDispatcher: OnBackPressedDispatcherOwner? = null
-            setContent {
-                backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current
-                RenderNavHost()
+    fun `Back leaves the completed journey without resetting`() =
+        runTest(dispatcherRule.testDispatcher) {
+            composeTestRule.run {
+                var backPressedDispatcher: OnBackPressedDispatcherOwner? = null
+                setContent {
+                    backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current
+                    RenderNavHost()
+                }
+
+                runOnUiThread {
+                    controller.navigate(HolderSuccessRoute())
+                }
+
+                waitUntil {
+                    controller.currentBackStackEntry?.toRoute<HolderSuccessRoute>() != null
+                }
+
+                waitForIdle()
+
+                runOnUiThread {
+                    backPressedDispatcher?.onBackPressedDispatcher?.onBackPressed()
+                }
+
+                waitUntil(
+                    "Didn't call the 'onExitJourney' lambda!"
+                ) { hasExitedJourney }
+                waitUntil(
+                    "'onExitJourney' has an unexpected call count!: $hasExitedJourneyCount"
+                ) { hasExitedJourneyCount == 1 }
+                assertEquals(1, orchestrator.dismissCount)
+                assertEquals(0, orchestrator.resetCount)
             }
-
-            runOnUiThread {
-                controller.navigate(HolderSuccessRoute())
-            }
-
-            waitUntil {
-                controller.currentBackStackEntry?.toRoute<HolderSuccessRoute>() != null
-            }
-
-            waitForIdle()
-
-            runOnUiThread {
-                backPressedDispatcher?.onBackPressedDispatcher?.onBackPressed()
-            }
-
-            waitUntil(
-                "Didn't call `orchestrator.reset()` via the view model!"
-            ) { orchestrator.resetCount == 1 }
-            waitUntil(
-                "Didn't call the 'onExitJourney' lambda!"
-            ) { hasExitedJourney }
-            waitUntil(
-                "'onExitJourney' has an unexpected call count!: $hasExitedJourneyCount"
-            ) { hasExitedJourneyCount == 1 }
         }
-    }
 
     @Test
-    fun `Immediately resets and exits without requiring user action`() = runTest(
+    fun `Denial immediately exits without resetting`() = runTest(
         dispatcherRule.testDispatcher
     ) {
         composeTestRule.run {
@@ -129,17 +127,13 @@ class HolderSuccessScreenTest {
                 ) {
                     HolderSuccessScreen(
                         viewModel = viewModel,
-                        immediatelyReset = true,
+                        immediatelyExit = true,
                         onExitJourney = {
                             hasExitedJourney = true
                             hasExitedJourneyCount++
                         }
                     )
                 }
-            }
-
-            waitUntil("Didn't call orchestrator.reset() via viewmodel") {
-                orchestrator.resetCount == 1
             }
 
             waitUntil("Didn't call the onExitJourney") {
@@ -149,6 +143,8 @@ class HolderSuccessScreenTest {
             waitUntil("Unexpected hasExitedJourneyCount call count: $hasExitedJourneyCount") {
                 hasExitedJourneyCount == 1
             }
+            assertEquals(1, orchestrator.dismissCount)
+            assertEquals(0, orchestrator.resetCount)
         }
     }
 

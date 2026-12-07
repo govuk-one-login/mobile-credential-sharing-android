@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -78,5 +79,24 @@ class HolderJourneyViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, factoryCallCount)
+    }
+
+    @Test
+    fun `reattaching while the first factory is queued creates one presenter`() = runTest {
+        val journey = HolderJourneyViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        val credential = mockk<MockCredential>()
+        val presenter = mockk<CredentialPresenter>()
+        var factoryCalls = 0
+        val factory: (MockCredential) -> CredentialPresenter = {
+            factoryCalls++
+            presenter
+        }
+
+        journey.getPresenter(credential, factory)
+        journey.getPresenter(credential, factory)
+        advanceUntilIdle()
+
+        assertEquals(1, factoryCalls)
+        assertEquals(presenter, journey.presenter.value)
     }
 }
