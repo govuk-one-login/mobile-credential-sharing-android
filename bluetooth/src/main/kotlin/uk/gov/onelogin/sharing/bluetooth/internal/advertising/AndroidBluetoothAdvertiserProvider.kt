@@ -7,6 +7,8 @@ import android.bluetooth.le.BluetoothLeAdvertiser
 import androidx.annotation.RequiresPermission
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.adapter.BluetoothAdapterProvider
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingFailureReason
@@ -22,86 +24,106 @@ class AndroidBluetoothAdvertiserProvider(
     private val bluetoothAdapter: BluetoothAdapterProvider,
     private val logger: Logger
 ) : BluetoothAdvertiserProvider {
-    private var currentCallback: AdvertisingSetCallback? = null
-    private var advertiser: BluetoothLeAdvertiser? = null
-    private var callback: AdvertisingCallback? = null
+    private val advertisingLock = Any()
+    private var currentRequest: AdvertisingRequest? = null
 
     override fun startAdvertisingSet(
         parameters: AdvertisingParameters,
         bleAdvertiseData: BleAdvertiseData,
         callback: AdvertisingCallback
-    ) {
-        advertiser = bluetoothAdapter.getAdvertiser()
-        this.callback = callback
-
-        if (currentCallback != null) {
+    ) = synchronized(advertisingLock) {
+        if (currentRequest != null) {
             callback.onAdvertisingStartFailed(AdvertisingFailureReason.ALREADY_STARTED)
-            return
+            return@synchronized
         }
 
+        val advertiser = bluetoothAdapter.getAdvertiser()
         if (advertiser == null) {
             callback.onAdvertisingStartFailed(AdvertisingFailureReason.ADVERTISER_NULL)
-            return
+            return@synchronized
         }
 
-        currentCallback = AndroidAdvertisingSetCallback(
-            callback = callback,
-            onClearCallback = { currentCallback = null }
-        )
+        val request = AdvertisingRequest(advertiser, callback)
+        currentRequest = request
 
+        var registered = false
         try {
-            advertiser?.startAdvertisingSet(
+            advertiser.startAdvertisingSet(
                 AdvertisingParametersMapper.toAndroid(parameters),
                 BleAdvertiseDataMapper.toAndroid(bleAdvertiseData),
                 null,
                 null,
                 null,
-                currentCallback
+                request
             )
+            registered = true
         } catch (e: IllegalArgumentException) {
             logger.error(logTag, e.message ?: "Illegal argument", e)
-            callback.onAdvertisingStartFailed(
-                AdvertisingFailureReason.ADVERTISE_FAILED_INTERNAL_ERROR
-            )
+            request.fail(AdvertisingFailureReason.ADVERTISE_FAILED_INTERNAL_ERROR)
+        } finally {
+            if (!registered && currentRequest === request) currentRequest = null
         }
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
-    override fun stopAdvertisingSet() {
+    override fun stopAdvertisingSet(): Deferred<Unit>? = synchronized(advertisingLock) {
+        val request = currentRequest ?: return@synchronized null
+        if (!bluetoothAdapter.isEnabled()) {
+            request.finish()
+            return@synchronized null
+        }
+        if (request.stopping) return@synchronized request.stopped
+
+        request.stopping = true
         try {
-            advertiser?.stopAdvertisingSet(currentCallback)
-        } catch (e: SecurityException) {
-            callback?.onAdvertisingStartFailed(
-                AdvertisingFailureReason.ADVERTISE_FAILED_SECURITY_EXCEPTION
-            )
-            logger.error(logTag, e.message ?: "Security exception", e)
-        } finally {
-            currentCallback = null
-            advertiser = null
+            request.advertiser.stopAdvertisingSet(request)
+        } catch (exception: SecurityException) {
+            request.stopped.completeExceptionally(exception)
+            logger.error(logTag, exception.message ?: "Security exception", exception)
         }
-    }
-}
-
-internal class AndroidAdvertisingSetCallback(
-    private val callback: AdvertisingCallback,
-    private val onClearCallback: () -> Unit
-
-) : AdvertisingSetCallback() {
-    override fun onAdvertisingSetStarted(
-        advertisingSet: AdvertisingSet?,
-        txPower: Int,
-        status: Int
-    ) {
-        if (status == ADVERTISE_SUCCESS) {
-            callback.onAdvertisingStarted()
-        } else {
-            callback.onAdvertisingStartFailed(status.toReason())
-            onClearCallback()
-        }
+        request.stopped
     }
 
-    override fun onAdvertisingSetStopped(advertisingSet: AdvertisingSet?) {
-        callback.onAdvertisingStopped()
-        onClearCallback()
+    private inner class AdvertisingRequest(
+        val advertiser: BluetoothLeAdvertiser,
+        private val callback: AdvertisingCallback
+    ) : AdvertisingSetCallback() {
+        val stopped = CompletableDeferred<Unit>()
+        var stopping = false
+
+        override fun onAdvertisingSetStarted(
+            advertisingSet: AdvertisingSet?,
+            txPower: Int,
+            status: Int
+        ) = synchronized(advertisingLock) {
+            if (currentRequest !== this) return@synchronized
+            if (status != ADVERTISE_SUCCESS) {
+                fail(status.toReason())
+            } else if (!stopping) {
+                callback.onAdvertisingStarted()
+            }
+        }
+
+        override fun onAdvertisingSetStopped(advertisingSet: AdvertisingSet?) =
+            synchronized(advertisingLock) {
+                finish()
+            }
+
+        fun fail(reason: AdvertisingFailureReason) {
+            if (currentRequest !== this) return
+            if (stopping) {
+                finish()
+                return
+            }
+            currentRequest = null
+            callback.onAdvertisingStartFailed(reason)
+        }
+
+        fun finish() {
+            if (currentRequest !== this) return
+            currentRequest = null
+            callback.onAdvertisingStopped()
+            stopped.complete(Unit)
+        }
     }
 }

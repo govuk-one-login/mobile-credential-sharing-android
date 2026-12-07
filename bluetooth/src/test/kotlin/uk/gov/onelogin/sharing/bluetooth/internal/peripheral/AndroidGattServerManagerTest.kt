@@ -143,6 +143,39 @@ class AndroidGattServerManagerTest {
     }
 
     @Test
+    fun `callbacks from the closed GATT server cannot disconnect the replacement peer`() = runTest {
+        val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
+        manager.open(uuid)
+        val closedCallback = callbackSlot.captured
+        manager.close()
+        manager.open(UUID.randomUUID())
+        val replacementCallback = callbackSlot.captured
+        replacementCallback.onConnectionStateChange(
+            device,
+            BluetoothGatt.GATT_SUCCESS,
+            BluetoothProfile.STATE_CONNECTED
+        )
+
+        manager.events.test {
+            closedCallback.onConnectionStateChange(
+                device,
+                BluetoothGatt.GATT_SUCCESS,
+                BluetoothProfile.STATE_DISCONNECTED
+            )
+            closedCallback.onServiceAdded(BluetoothGatt.GATT_FAILURE, fakeGattService)
+            assertEquals(device, manager.connectedDevice)
+            expectNoEvents()
+
+            replacementCallback.onConnectionStateChange(
+                device,
+                BluetoothGatt.GATT_SUCCESS,
+                BluetoothProfile.STATE_DISCONNECTED
+            )
+            assertEquals(GattServerEvent.Disconnected(DEVICE_ADDRESS, false), awaitItem())
+        }
+    }
+
+    @Test
     fun `emits Connected event when device connects successfully`() = runTest {
         val (callbackSlot) = setupOpenGattServer(bluetoothManager, context)
         manager.open(uuid)
@@ -904,6 +937,34 @@ class AndroidGattServerManagerTest {
 
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `delayed overflow cleanup cannot disconnect the replacement peer`() = runTest {
+        val (callbackSlot, server) = setupOpenGattServer(bluetoothManager, context)
+        manager.open(uuid)
+        callbackSlot.captured.onConnectionStateChange(
+            device,
+            BluetoothGatt.GATT_SUCCESS,
+            BluetoothProfile.STATE_CONNECTED
+        )
+        sendOversizedChunk(callbackSlot, device)
+        testScope.runCurrent()
+
+        manager.close()
+        manager.open(UUID.randomUUID())
+        callbackSlot.captured.onConnectionStateChange(
+            device,
+            BluetoothGatt.GATT_SUCCESS,
+            BluetoothProfile.STATE_CONNECTED
+        )
+
+        manager.events.test {
+            testScope.advanceUntilIdle()
+            assertEquals(device, manager.connectedDevice)
+            expectNoEvents()
+        }
+        verify(exactly = 0) { server.cancelConnection(device) }
     }
 
     @Test
