@@ -19,8 +19,7 @@ class ErrorScreenTemplateViewModelTest {
 
     private val viewModel by lazy {
         ErrorScreenTemplateViewModel(
-            analyticsLogger = analyticsLogger,
-            orchestrator = orchestrator
+            analyticsLogger = analyticsLogger
         )
     }
 
@@ -29,7 +28,6 @@ class ErrorScreenTemplateViewModelTest {
         viewModel.navigationEvent.test {
             viewModel.exit().join()
 
-            assertThat(orchestrator, hasResetCount(1))
             assertThat(
                 expectMostRecentItem(),
                 equalTo(NavigationEvent.ExitJourney)

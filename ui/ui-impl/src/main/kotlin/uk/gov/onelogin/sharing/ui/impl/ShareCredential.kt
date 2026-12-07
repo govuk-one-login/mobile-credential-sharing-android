@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.ui.impl
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -133,10 +135,20 @@ internal fun ShareCredential(
         navController = navController
     )
 
-    LaunchedEffect(Unit) {
+    DisposableEffect(Unit) {
         scope.launch {
             if (holderSessionState.value is HolderSessionState.NotStarted) {
                 orchestrator.start()
+            }
+        }
+
+        onDispose {
+            scope.launch {
+                orchestrator.reset()
+                Log.d(
+                    "ShareCredential",
+                    "Reset orchestrator due to UI leaving the composition"
+                )
             }
         }
     }

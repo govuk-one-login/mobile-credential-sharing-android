@@ -34,8 +34,7 @@ class BleRestrictedScreenAccessibilityTest {
 
     private val viewModel by lazy {
         BleRestrictedViewModel(
-            analyticsLogger = FakeAnalyticsLogger(),
-            orchestrator = orchestrator
+            analyticsLogger = FakeAnalyticsLogger()
         )
     }
 

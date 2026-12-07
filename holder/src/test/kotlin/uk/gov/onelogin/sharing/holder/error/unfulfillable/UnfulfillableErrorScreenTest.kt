@@ -65,8 +65,7 @@ class UnfulfillableErrorScreenTest {
 
     private val errorTemplateViewModel by lazy {
         ErrorScreenTemplateViewModel(
-            analyticsLogger = analyticsLogger,
-            orchestrator = orchestrator
+            analyticsLogger = analyticsLogger
         )
     }
 

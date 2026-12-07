@@ -322,11 +322,13 @@ class ShareCredentialTest {
             orchestrator = orchestrator
         )
 
-        composeTestRule.setContent { ShareCredential(component = presenter) }
-
-        composeTestRule.waitUntil(
-            "Denied success should reset the orchestrator"
-        ) { orchestrator.resetCount == 1 }
+        composeTestRule.run {
+            setContent { ShareCredential(component = presenter) }
+            waitForIdle()
+            waitUntil(
+                "Denied success should reset the orchestrator"
+            ) { orchestrator.resetCount == 1 }
+        }
     }
 
     @Test
