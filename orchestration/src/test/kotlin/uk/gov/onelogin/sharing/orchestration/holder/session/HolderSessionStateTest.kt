@@ -4,6 +4,11 @@ import com.google.testing.junit.testparameterinjector.KotlinTestParameters.testV
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.mockk
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransportError
@@ -27,11 +32,6 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
 import uk.gov.onelogin.sharing.prerequisites.api.state.CameraState
 import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 @RunWith(TestParameterInjector::class)
 class HolderSessionStateTest {
@@ -285,7 +285,9 @@ class HolderSessionStateTest {
             SessionError(
                 "Device cannot perform journey",
                 SessionErrorReason.InvalidBluetoothState(
-                    PeripheralBluetoothStateException(PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF)
+                    PeripheralBluetoothStateException(
+                        PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                    )
                 )
             )
         )

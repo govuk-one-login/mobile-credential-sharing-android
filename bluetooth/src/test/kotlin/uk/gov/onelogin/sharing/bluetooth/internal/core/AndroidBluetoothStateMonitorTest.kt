@@ -158,7 +158,6 @@ class AndroidBluetoothStateMonitorTest {
         every { mockAdapter.isEnabled } returns true
 
         monitor.states.test {
-
             monitor.start()
             assertEquals(BluetoothStatus.ON, awaitItem())
 

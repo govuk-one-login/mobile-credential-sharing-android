@@ -10,6 +10,8 @@ import uk.gov.onelogin.sharing.core.presentation.bluetooth.BtConnectionErrorRout
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionRoute
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenRoute
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorNavigationExt
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorRoute
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorRoute
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareRoute
@@ -172,6 +174,16 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                     BleRestrictedRoute::class.java
                 ).matches(
                     currentBackStackEntry?.toRoute<BleRestrictedRoute>()
+                )
+            },
+            Triple(
+                "Failure: Bluetooth turned off",
+                HolderSessionStateStubs.bluetoothOffFailure
+            ) {
+                instanceOf<BleOffHolderErrorRoute>(
+                    BleOffHolderErrorRoute::class.java
+                ).matches(
+                    currentBackStackEntry?.toRoute<BleOffHolderErrorRoute>()
                 )
             },
             Triple(

@@ -8,8 +8,7 @@ import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
 
 object BleOffHolderErrorNavigationExt {
-    fun NavController.navigateToBleOffHolderError(
-        options: NavOptionsBuilder.() -> Unit = {}) =
+    fun NavController.navigateToBleOffHolderError(options: NavOptionsBuilder.() -> Unit = {}) =
         navigate(BleOffHolderErrorRoute, options)
 
     internal fun NavGraphBuilder.configureBleOffHolderError() {

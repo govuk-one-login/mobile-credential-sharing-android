@@ -223,18 +223,16 @@ sealed class HolderSessionState :
                 BLUETOOTH_TURNED_OFF
             }
 
-            fun analyseFailureReason(): FailureReason {
-                return if (isUnrecoverableBluetoothPrerequisite()) {
+            fun analyseFailureReason(): FailureReason =
+                if (isUnrecoverableBluetoothPrerequisite()) {
                     FailureReason.BLUETOOTH_RESTRICTED
                 } else if (isBluetoothConnectionError()) {
                     FailureReason.BLUETOOTH_CONNECTION_ERROR
-                }
-                else if (isBluetoothTurnedOff()) {
+                } else if (isBluetoothTurnedOff()) {
                     FailureReason.BLUETOOTH_TURNED_OFF
                 } else {
                     FailureReason.GENERIC
                 }
-            }
 
             /**
              * `true` when this failure is an
@@ -252,9 +250,10 @@ sealed class HolderSessionState :
                 (sessionReason as? SessionErrorReason.UnrecoverableThrowable)
                     ?.exception is BluetoothDisconnectedException
 
-            private fun isBluetoothTurnedOff(): Boolean =
-                ((sessionReason as? SessionErrorReason.InvalidBluetoothState)
-                    ?.cause as? PeripheralBluetoothStateException)?.error == BLUETOOTH_TURNED_OFF
+            private fun isBluetoothTurnedOff(): Boolean = (
+                (sessionReason as? SessionErrorReason.InvalidBluetoothState)
+                    ?.cause as? PeripheralBluetoothStateException
+                )?.error == BLUETOOTH_TURNED_OFF
         }
 
         /**

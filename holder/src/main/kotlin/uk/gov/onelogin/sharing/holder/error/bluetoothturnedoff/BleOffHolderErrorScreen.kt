@@ -32,7 +32,7 @@ import uk.gov.onelogin.sharing.holder.error.errorTemplateTitle
 @Composable
 internal fun BleOffHolderErrorScreen(
     modifier: Modifier = Modifier,
-    viewModel: BleOffHolderErrorViewModel = metroViewModel(),
+    viewModel: BleOffHolderErrorViewModel = metroViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -70,7 +70,6 @@ internal fun BleOffErrorScreenContent(
     onGoBackToDocumentsClick: () -> Unit = {},
     onUpdateNavigationEvent: (String) -> Unit = {}
 ) {
-
     val context = LocalContext.current
     val mainScope = rememberCoroutineScope { Dispatchers.Main }
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current

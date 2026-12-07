@@ -185,7 +185,7 @@ internal suspend fun convertSessionStateToNavigation(
         HolderSessionState.Complete.Expired,
         HolderSessionState.ReadyToPresent,
         HolderSessionState.SendingTermination
-            -> {
+        -> {
             // Do nothing with UI-less states
             {}
         }
