@@ -273,13 +273,6 @@ class HolderOrchestrator(
             }
         } catch (e: IllegalStateException) {
             consentInFlight.set(false)
-            state?.presentation?.let {
-                state.copy(
-                    presentation = it.copy(
-                        isBusy = true
-                    )
-                ).let(::safeTransitionTo)
-            }
             appCoroutineScope.launch {
                 sendTerminationAndFail(e)
             }
