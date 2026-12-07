@@ -9,13 +9,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
-import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
-import uk.gov.android.ui.componentsv2.button.GdsButton
 import uk.gov.android.ui.componentsv2.heading.GdsHeading
 import uk.gov.android.ui.componentsv2.heading.GdsHeadingAlignment
 import uk.gov.android.ui.componentsv2.images.GdsIcon
 import uk.gov.android.ui.patterns.errorscreen.v2.ErrorScreenIcon
-import uk.gov.onelogin.sharing.holder.R
 
 fun errorTemplateTitle(titleText: String): @Composable (Dp) -> Unit = { horizontalPadding ->
     GdsHeading(

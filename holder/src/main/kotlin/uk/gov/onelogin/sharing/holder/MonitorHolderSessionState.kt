@@ -255,7 +255,6 @@ private fun handleHolderSessionFailure(
 
         BLUETOOTH_TURNED_OFF -> {
             navController.navigateToBleOffHolderError(
-                "",
                 {
                     popUpTo<HolderRoutes> {
                         inclusive = true

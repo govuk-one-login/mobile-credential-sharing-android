@@ -11,6 +11,7 @@ class FakeBluetoothStateMonitor : BluetoothStateMonitor {
 
     var startCalls = 0
     var stopCalls = 0
+    var hasBeenReset = false
 
     fun emit(state: BluetoothStatus) {
         _states.tryEmit(state)
@@ -22,5 +23,9 @@ class FakeBluetoothStateMonitor : BluetoothStateMonitor {
 
     override fun stop() {
         stopCalls++
+    }
+
+    override fun reset() {
+        hasBeenReset = true
     }
 }

@@ -9,9 +9,6 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.every
 import io.mockk.mockk
-import java.util.UUID
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +40,9 @@ import uk.gov.onelogin.sharing.bluetooth.internal.core.SessionEndStates
 import uk.gov.onelogin.sharing.bluetooth.internal.peripheral.FakeGattServerManager
 import uk.gov.onelogin.sharing.core.MainDispatcherRule
 import uk.gov.onelogin.sharing.core.coroutines.JobMatchers.isActive
+import java.util.UUID
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(TestParameterInjector::class)
@@ -539,5 +539,22 @@ class AndroidPeripheralBluetoothTransportTest {
         }
 
         assertThat(gattServerManager.disconnectCalls, equalTo(0))
+    }
+
+    @Test
+    fun `resetting transport initialises and resets its members`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        transport.monitoringJob.start()
+        transport.start(uuid)
+        advanceUntilIdle()
+
+        transport.reset()
+        advanceUntilIdle()
+
+        assertEquals(PeripheralBluetoothState.Idle, transport.state.value)
+        assert(bluetoothStateMonitor.hasBeenReset)
+        assertEquals(1, gattServerManager.closeCalls)
+        assertEquals(1, bluetoothStateMonitor.stopCalls)
     }
 }
