@@ -12,6 +12,7 @@ import uk.gov.logging.api.v3dot1.model.ViewEvent
 import uk.gov.onelogin.sharing.analytics.RequiredParameterConstants.walletSharingRequiredParameters
 import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorScreenTestData.SCREEN_NAME
 import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorScreenTestData.expectedContinueButtonEvent
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorScreenTestData.expectedGoBackToDocumentsButtonEvent
 import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorScreenTestData.expectedScreenEvent
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -44,7 +45,7 @@ class BleOffHolderErrorViewModelTest {
 
     @Test
     fun `on continue resets and starts orchestrator, sending analytics`() = runTest {
-        viewModel.onContinue()
+        viewModel.onContinue().join()
 
         assertEquals(1, orchestrator.startCount)
         assertEquals(1, orchestrator.resetCount)
@@ -52,6 +53,16 @@ class BleOffHolderErrorViewModelTest {
         assertThat(
             analyticsLogger,
             contains(expectedContinueButtonEvent)
+        )
+    }
+
+    @Test
+    fun `on back sends analytics`() = runTest {
+        viewModel.onBack().join()
+
+        assertThat(
+            analyticsLogger,
+            contains(expectedGoBackToDocumentsButtonEvent)
         )
     }
 
