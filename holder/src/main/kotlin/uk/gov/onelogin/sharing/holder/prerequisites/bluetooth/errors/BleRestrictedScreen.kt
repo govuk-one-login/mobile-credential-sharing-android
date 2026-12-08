@@ -52,7 +52,6 @@ internal fun BleRestrictedScreen(
 
     BackHandler(enabled = true) {
         scope.launch {
-            viewModel.reset()
             onGoBackToDocuments()
         }
     }
@@ -63,7 +62,6 @@ internal fun BleRestrictedScreen(
             viewModel.sendGoBackEvent(
                 context.getEnglishString(R.string.holder_ble_restricted_button)
             )
-            viewModel.reset()
             onGoBackToDocuments()
         }
     )

@@ -11,7 +11,6 @@ import uk.gov.onelogin.sharing.orchestration.cancellation.CancellationScreen
 @Composable
 internal fun HolderCancellationScreen(
     modifier: Modifier = Modifier,
-    viewModel: HolderCancellationScreenViewModel = metroViewModel(),
     onCancelJourney: () -> Unit = {}
 ) {
     val metrics = rememberMetricsStateHolder()
@@ -22,7 +21,6 @@ internal fun HolderCancellationScreen(
     CancellationScreen(
         modifier = modifier,
         onCancel = {
-            viewModel.reset()
             onCancelJourney()
         }
     )
