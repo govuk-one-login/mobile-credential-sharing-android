@@ -3,12 +3,15 @@ package uk.gov.onelogin.sharing.verification.cose.internal.profile
 import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import java.security.cert.CertPathValidatorException
 import java.util.Date
 import kotlin.test.assertFailsWith
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.internal.matchers.ThrowableMessageMatcher
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
@@ -287,7 +290,8 @@ class CertificateProfileValidatorTest {
             "Empty string" to "",
             "One character country code" to "G",
             "Three character country code" to "GBR",
-            "Full country name" to "UNITED KINGDOM"
+            "Full country name" to "UNITED KINGDOM",
+            "Not a country" to "example"
         )
     ) {
         assertFailsWith<IllegalArgumentException> {
@@ -298,6 +302,27 @@ class CertificateProfileValidatorTest {
                 issuer = ROOT_DN
             ).leaf().build()
         }
+    }
+
+    @Test
+    fun `DC attribute doesn't get mixed up with country code`() {
+        val leaf = TestCertificateGenerator(
+            subject = "DC=UnitTest,CN=Leaf,ST=London",
+            keyPair = leafKeyPair,
+            issuerKeyPair = CertificateStubs.rootKeyPair,
+            issuer = ROOT_DN
+        ).leaf().build()
+
+        val exception = assertFailsWith<CertificateProfileViolation> {
+            validator.validate(listOf(leaf), CertificatePurpose.ISSUER_AUTH)
+        }
+
+        assertThat(
+            exception.cause,
+            ThrowableMessageMatcher.hasMessage(
+                Matchers.equalTo("Missing country code")
+            )
+        )
     }
 
     @Test

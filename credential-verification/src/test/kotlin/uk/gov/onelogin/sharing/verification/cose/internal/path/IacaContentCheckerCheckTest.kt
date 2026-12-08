@@ -13,6 +13,7 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.Assert.assertThrows
 import org.junit.Ignore
 import org.junit.Test
+import org.junit.internal.matchers.ThrowableMessageMatcher
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
 import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
@@ -127,12 +128,34 @@ class IacaContentCheckerCheckTest {
     }
 
     @Test
+    fun `DC attribute doesn't get mixed up with country code`() {
+        val leaf = TestCertificateGenerator(
+            subject = "DC=UnitTest,CN=Leaf,ST=London",
+            keyPair = CertificateStubs.leafKeyPair,
+            issuerKeyPair = CertificateStubs.rootKeyPair,
+            issuer = ROOT_DN
+        ).leaf().build()
+
+        val exception = assertFailsWith<CertPathValidatorException> {
+            checkerFor(leaf).check(leaf, mutableSetOf())
+        }
+
+        assertThat(
+            exception.cause,
+            ThrowableMessageMatcher.hasMessage(
+                equalTo("Missing country code")
+            )
+        )
+    }
+
+    @Test
     fun `Invalid country codes can't enter the system`(
         @TestParameter countryCode: String = namedTestValues(
             "Empty string" to "",
             "One character country code" to "G",
             "Three character country code" to "GBR",
-            "Full country name" to "UNITED KINGDOM"
+            "Full country name" to "UNITED KINGDOM",
+            "Not a country" to "example"
         )
     ) {
         assertFailsWith<IllegalArgumentException> {

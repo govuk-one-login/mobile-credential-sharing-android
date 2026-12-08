@@ -70,11 +70,19 @@ internal class IacaContentChecker(
 
     internal fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
         val dn = cert.subjectPrincipalDn
+        val dnParts = dn.split(",").map(String::trim)
 
         try {
             mapOf(
-                "Missing country code" to dn.contains("$ATTR_COUNTRY="),
-                "Missing common name from branch" to (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
+                "Missing country code" to dnParts.any {
+                    it.matches(
+                        Regex("^$ATTR_COUNTRY=..$")
+                    )
+                },
+                "Missing common name from branch" to (
+                    !isLeaf ||
+                        dnParts.any { it.contains("$ATTR_COMMON_NAME=") }
+                    )
             ).forEach { (description, validation) ->
                 check(validation) { description }
             }

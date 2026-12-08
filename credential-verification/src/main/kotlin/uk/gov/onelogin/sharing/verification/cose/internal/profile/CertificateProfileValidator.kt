@@ -5,6 +5,7 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
+import uk.gov.onelogin.sharing.verification.cose.internal.path.IacaContentChecker
 import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalDn
 
 /**
@@ -59,12 +60,17 @@ internal class CertificateProfileValidator {
 
     private fun validateSubject(cert: X509Certificate) {
         val dn = cert.subjectPrincipalDn
-        val country = extractAttribute(dn, ATTR_COUNTRY)
+        val dnParts = dn.split(",").map(String::trim)
+
         val commonName = extractAttribute(dn, ATTR_COMMON_NAME)
 
         try {
             mapOf(
-                "Missing country code" to !country.isNullOrBlank(),
+                "Missing country code" to dnParts.any {
+                    it.matches(
+                        Regex("^$ATTR_COUNTRY=..$")
+                    )
+                },
                 "Missing common name value" to (commonName != null)
             ).forEach { (description, validation) ->
                 check(validation) {
