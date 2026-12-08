@@ -52,7 +52,7 @@ class CoseVerifierImplTest {
         assertThat(result.payload, equalTo(CoseVectors.attachedMsoPayloadBytes))
         assertThat(
             result.leafCertificate.subjectX500Principal.name,
-            equalTo("ST=London,C=GB,CN=Leaf")
+            equalTo("ST=London,CN=Leaf,C=GB")
         )
     }
 
@@ -137,7 +137,7 @@ class CoseVerifierImplTest {
 
         assertThat(
             result.leafCertificate.subjectX500Principal.name,
-            equalTo("ST=London,C=GB,CN=Reader")
+            equalTo("ST=London,CN=Reader,C=GB")
         )
     }
 
@@ -275,10 +275,10 @@ class CoseVerifierImplTest {
         assertThat(result is CoseVerificationResult.Detached, equalTo(true))
 
         val differentRoot = TestCertificateGenerator(
-            subject = "CN=OtherRoot,C=GB,ST=London",
+            subject = "C=GB,CN=OtherRoot,ST=London",
             keyPair = CertificateStubs.untrustedRootKeyPair,
             issuerKeyPair = CertificateStubs.untrustedRootKeyPair,
-            issuer = "CN=OtherRoot,C=GB,ST=London"
+            issuer = "C=GB,CN=OtherRoot,ST=London"
         ).ca().build()
         assertThrows(CoseVerificationFailure.UntrustedCertificate::class.java) {
             verifier.verify(
@@ -539,7 +539,7 @@ class CoseVerifierImplTest {
                         val leafCert = (result as CoseVerificationResult.Attached).leafCertificate
                         assertThat(
                             leafCert.subjectX500Principal.name,
-                            equalTo("ST=London,C=GB,CN=Leaf")
+                            equalTo("ST=London,CN=Leaf,C=GB")
                         )
                     }
                 ),
@@ -552,7 +552,7 @@ class CoseVerifierImplTest {
                         val leafCert = (result as CoseVerificationResult.Attached).leafCertificate
                         assertThat(
                             leafCert.subjectX500Principal.name,
-                            equalTo("ST=London,C=GB,CN=Leaf")
+                            equalTo("ST=London,CN=Leaf,C=GB")
                         )
                     }
                 ),
@@ -566,7 +566,7 @@ class CoseVerifierImplTest {
                         val leafCert = (result as CoseVerificationResult.Detached).leafCertificate
                         assertThat(
                             leafCert.subjectX500Principal.name,
-                            equalTo("ST=London,C=GB,CN=Reader")
+                            equalTo("ST=London,CN=Reader,C=GB")
                         )
                     }
                 ),
@@ -580,7 +580,7 @@ class CoseVerifierImplTest {
                         val leafCert = (result as CoseVerificationResult.Detached).leafCertificate
                         assertThat(
                             leafCert.subjectX500Principal.name,
-                            equalTo("ST=London,C=GB,CN=Reader")
+                            equalTo("ST=London,CN=Reader,C=GB")
                         )
                     }
                 )

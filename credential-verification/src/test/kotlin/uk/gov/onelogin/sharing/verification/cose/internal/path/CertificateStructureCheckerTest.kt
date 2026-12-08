@@ -9,6 +9,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.LEAF_DN
+import uk.gov.onelogin.sharing.verification.cose.internal.path.CertificateStubs.ROOT_DN
 
 @RunWith(TestParameterInjector::class)
 class CertificateStructureCheckerTest {
@@ -64,10 +66,10 @@ class CertificateStructureCheckerTest {
     @Test
     fun `cert without SKI throws UNTRUSTED_CERTIFICATE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withoutSki().build()
 
         assertThrows(CoseVerificationFailure.UntrustedCertificate::class.java) {
@@ -78,10 +80,10 @@ class CertificateStructureCheckerTest {
     @Test
     fun `cert with critical SKI extension throws UNTRUSTED_CERTIFICATE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withCriticalSki().build()
 
         assertThrows(CoseVerificationFailure.UntrustedCertificate::class.java) {
@@ -93,10 +95,10 @@ class CertificateStructureCheckerTest {
     @Test
     fun `cert without AKI throws UNTRUSTED_CERTIFICATE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withoutAki().build()
 
         assertThrows(CoseVerificationFailure.UntrustedCertificate::class.java) {
@@ -107,10 +109,10 @@ class CertificateStructureCheckerTest {
     @Test
     fun `cert with critical AKI extension throws UNTRUSTED_CERTIFICATE`() {
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withCriticalAki().build()
 
         assertThrows(CoseVerificationFailure.UntrustedCertificate::class.java) {
@@ -126,17 +128,17 @@ class CertificateStructureCheckerTest {
         }.generateKeyPair()
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = rsaKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA256withRSA").build()
 
         val root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = rsaKeyPair,
             issuerKeyPair = rsaKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA256withRSA").build()
 
         assertThrows(CoseVerificationFailure.UnsupportedAlgorithm::class.java) {
@@ -164,17 +166,17 @@ class CertificateStructureCheckerTest {
         val p384KeyPair = generateEcKeyPair("secp384r1")
 
         val root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = p384KeyPair,
             issuerKeyPair = p384KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA384withECDSA").build()
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = p384KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA256withECDSA").build()
 
         validator.verify(listOf(leaf), root)
@@ -185,10 +187,10 @@ class CertificateStructureCheckerTest {
         val p384LeafKeyPair = generateEcKeyPair("secp384r1")
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = p384LeafKeyPair,
             issuerKeyPair = CertificateStubs.rootKeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA256withECDSA").build()
 
         validator.verify(listOf(leaf), CertificateStubs.rootCa)
@@ -199,17 +201,17 @@ class CertificateStructureCheckerTest {
         val p521KeyPair = generateEcKeyPair("secp521r1")
 
         val root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = p521KeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA512withECDSA").build()
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA384withECDSA").build()
 
         assertThrows(CoseVerificationFailure.UnsupportedAlgorithm::class.java) {
@@ -223,17 +225,17 @@ class CertificateStructureCheckerTest {
         val p384KeyPair = generateEcKeyPair("secp384r1")
 
         val root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = p384KeyPair,
             issuerKeyPair = p384KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA384withECDSA").build()
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = p384KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA384withECDSA").build()
 
         validator.verify(listOf(leaf), root)
@@ -244,17 +246,17 @@ class CertificateStructureCheckerTest {
         val p521KeyPair = generateEcKeyPair("secp521r1")
 
         val root = TestCertificateGenerator(
-            subject = "CN=Root,C=GB,ST=London",
+            subject = ROOT_DN,
             keyPair = p521KeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).ca().withSignatureAlgorithm("SHA512withECDSA").build()
 
         val leaf = TestCertificateGenerator(
-            subject = "CN=Leaf,C=GB,ST=London",
+            subject = LEAF_DN,
             keyPair = CertificateStubs.leafKeyPair,
             issuerKeyPair = p521KeyPair,
-            issuer = "CN=Root,C=GB,ST=London"
+            issuer = ROOT_DN
         ).leaf().withSignatureAlgorithm("SHA512withECDSA").build()
 
         assertThrows(CoseVerificationFailure.UnsupportedAlgorithm::class.java) {

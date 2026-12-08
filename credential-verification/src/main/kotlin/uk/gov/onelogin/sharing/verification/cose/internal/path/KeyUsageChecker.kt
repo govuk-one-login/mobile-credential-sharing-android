@@ -9,6 +9,8 @@ import java.security.cert.X509Certificate
  * Checks the KeyUsage extension on leaf and CA certificates.
  * Leaf must have digitalSignature.
  * CA must have keyCertSign and cRLSign.
+ *
+ * Is this used? It's only instantiated in the tests...
  */
 internal class KeyUsageChecker(private val leafCertificate: X509Certificate) :
     PKIXCertPathChecker() {

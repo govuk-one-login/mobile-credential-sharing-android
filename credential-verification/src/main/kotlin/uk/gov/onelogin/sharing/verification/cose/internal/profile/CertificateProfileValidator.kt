@@ -5,6 +5,8 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import uk.gov.onelogin.sharing.verification.cose.CertificateProfileReason
 import uk.gov.onelogin.sharing.verification.cose.CoseVerificationFailure.CertificateProfileViolation
+import uk.gov.onelogin.sharing.verification.cose.internal.path.IacaContentChecker
+import uk.gov.onelogin.sharing.verification.cose.internal.path.subjectPrincipalDn
 
 /**
  * Validates the X.509 certificate profile for a candidate path according to the
@@ -57,12 +59,29 @@ internal class CertificateProfileValidator {
     }
 
     private fun validateSubject(cert: X509Certificate) {
-        val dn = cert.subjectX500Principal.getName("RFC2253")
-        val country = extractAttribute(dn, ATTR_COUNTRY)
+        val dn = cert.subjectPrincipalDn
+        val dnParts = dn.split(",").map(String::trim)
+
         val commonName = extractAttribute(dn, ATTR_COMMON_NAME)
 
-        if (country != REQUIRED_COUNTRY || commonName == null) {
-            throw CertificateProfileViolation(CertificateProfileReason.MISSING_CRITICAL_EXTENSION)
+        try {
+            mapOf(
+                "Missing country code" to dnParts.any {
+                    it.matches(
+                        Regex("^$ATTR_COUNTRY=..$")
+                    )
+                },
+                "Missing common name value" to (commonName != null)
+            ).forEach { (description, validation) ->
+                check(validation) {
+                    description
+                }
+            }
+        } catch (cause: IllegalStateException) {
+            throw CertificateProfileViolation(
+                CertificateProfileReason.MISSING_CRITICAL_EXTENSION,
+                cause
+            )
         }
     }
 
@@ -141,7 +160,6 @@ internal class CertificateProfileValidator {
 
     private companion object {
         const val X509_VERSION_3 = 3
-        const val REQUIRED_COUNTRY = "GB"
         const val ATTR_COUNTRY = "C"
         const val ATTR_COMMON_NAME = "CN"
 

@@ -9,6 +9,8 @@ import java.security.cert.X509Certificate
  * Checks the BasicConstraints extension on certificates.
  * Leaf must NOT have the CA flag set.
  * Intermediate and Root MUST have the CA flag set and be critical.
+ *
+ * Is this used? It's only instantiated in the tests...
  */
 internal class BasicConstraintsChecker(private val leafCertificate: X509Certificate) :
     PKIXCertPathChecker() {

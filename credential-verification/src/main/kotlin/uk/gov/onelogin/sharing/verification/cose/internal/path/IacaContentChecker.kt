@@ -6,6 +6,9 @@ import java.security.cert.PKIXCertPathChecker
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 
+/**
+ * Is this used? It's only instantiated in the tests...
+ */
 internal class IacaContentChecker(
     private val orderedChain: List<X509Certificate>,
     private val trustedRoot: X509Certificate
@@ -54,9 +57,9 @@ internal class IacaContentChecker(
             )
         }
 
-        val rootDn = trustedRoot.subjectX500Principal.getName(DN_FORMAT)
+        val rootDn = trustedRoot.subjectPrincipalDn
         val rootState = extractAttribute(rootDn, ATTR_STATE) ?: return
-        val leafDn = leaf.subjectX500Principal.getName(DN_FORMAT)
+        val leafDn = leaf.subjectPrincipalDn
         val leafState = extractAttribute(leafDn, ATTR_STATE)
         if (leafState != rootState) {
             throw CertPathValidatorException(
@@ -65,14 +68,26 @@ internal class IacaContentChecker(
         }
     }
 
-    private fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
-        val dn = cert.subjectX500Principal.getName(DN_FORMAT)
-        val country = extractAttribute(dn, ATTR_COUNTRY)
-        val hasRequiredAttributes = country == REQUIRED_COUNTRY &&
-            (!isLeaf || dn.contains("$ATTR_COMMON_NAME="))
+    internal fun verifySubject(cert: X509Certificate, isLeaf: Boolean) {
+        val dn = cert.subjectPrincipalDn
+        val dnParts = dn.split(",").map(String::trim)
 
-        if (!hasRequiredAttributes) {
-            throw CertPathValidatorException("Subject must contain C=$REQUIRED_COUNTRY and CN")
+        try {
+            mapOf(
+                "Missing country code" to dnParts.any {
+                    it.matches(
+                        Regex("^$ATTR_COUNTRY=..$")
+                    )
+                },
+                "Missing common name from branch" to (
+                    !isLeaf ||
+                        dnParts.any { it.contains("$ATTR_COMMON_NAME=") }
+                    )
+            ).forEach { (description, validation) ->
+                check(validation) { description }
+            }
+        } catch (cause: IllegalStateException) {
+            throw CertPathValidatorException("Invalid subject", cause)
         }
     }
 
@@ -110,8 +125,6 @@ internal class IacaContentChecker(
         const val OID_MDOC_DS = "1.0.23220.4.1.2"
         const val OID_ISSUER_ALT_NAME = "2.5.29.18"
         const val MAX_LEAF_VALIDITY_DAYS = 457L
-        private const val REQUIRED_COUNTRY = "GB"
-        private const val DN_FORMAT = "RFC2253"
         private const val ATTR_COUNTRY = "C"
         private const val ATTR_COMMON_NAME = "CN"
         private const val ATTR_STATE = "ST"
