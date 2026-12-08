@@ -25,8 +25,8 @@ internal fun ScreenCaptureEffect(onScreenCapture: () -> Unit) {
 
     if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         DisposableEffect(activity) {
-            val unregister = activity.registerScreenCapture { currentOnScreenCapture() }
-            onDispose(unregister)
+            val unregisterCallback = activity.registerScreenCapture { currentOnScreenCapture() }
+            onDispose { unregisterCallback() }
         }
     }
 }
