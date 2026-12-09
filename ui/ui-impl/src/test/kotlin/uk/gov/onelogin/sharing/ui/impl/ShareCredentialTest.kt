@@ -23,6 +23,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameters
 import dev.zacsweers.metro.createGraphFactory
 import io.mockk.mockk
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -47,7 +48,6 @@ import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
 import uk.gov.onelogin.sharing.sdk.api.presenter.PresentCredentialGraph
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
-import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestParameterInjector::class)
 class ShareCredentialTest {
@@ -55,7 +55,6 @@ class ShareCredentialTest {
     val composeTestRule = createComposeRule()
 
     private val analyticsLogger = StoredAnalyticsLogger()
-
 
     private val expectedCloseEvent = Button(
         text = "Close",
