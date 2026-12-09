@@ -127,9 +127,6 @@ class HolderOrchestrator(
     }
 
     override fun start() {
-        appCoroutineScope.launch {
-            peripheralBluetoothTransport.reset()
-        }
         if (sessionFlow.value.isComplete()) {
             consentInFlight.set(false)
             sessionFlow.update {
