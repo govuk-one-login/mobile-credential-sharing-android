@@ -176,16 +176,16 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                     currentBackStackEntry?.toRoute<BleRestrictedRoute>()
                 )
             },
-//            Triple(
-//                "Failure: Bluetooth turned off",
-//                HolderSessionStateStubs.bluetoothOffFailure
-//            ) {
-//                instanceOf<BleOffHolderErrorRoute>(
-//                    BleOffHolderErrorRoute::class.java
-//                ).matches(
-//                    currentBackStackEntry?.toRoute<BleOffHolderErrorRoute>()
-//                )
-//            },
+            Triple(
+                "Failure: Bluetooth turned off",
+                HolderSessionStateStubs.bluetoothOffFailure
+            ) {
+                instanceOf<BleOffHolderErrorRoute>(
+                    BleOffHolderErrorRoute::class.java
+                ).matches(
+                    currentBackStackEntry?.toRoute<BleOffHolderErrorRoute>()
+                )
+            },
             Triple(
                 "Failure: Generic -> Unrecoverable error",
                 HolderSessionState.Complete.Failed(
