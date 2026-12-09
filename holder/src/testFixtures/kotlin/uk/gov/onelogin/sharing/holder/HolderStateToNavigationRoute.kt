@@ -6,10 +6,10 @@ import com.google.testing.junit.testparameterinjector.TestParameters
 import com.google.testing.junit.testparameterinjector.TestParametersValuesProvider
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.instanceOf
-import uk.gov.onelogin.sharing.core.presentation.bluetooth.BtConnectionErrorRoute
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionRoute
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenRoute
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
+import uk.gov.onelogin.sharing.holder.error.failed.bluetoothconnection.BleConnectionErrorRoute
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorRoute
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareRoute
@@ -147,7 +147,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 )
             },
             Triple(
-                "Failure: Bluetooth connection error -> BtConnectionErrorRoute",
+                "Failure: Bluetooth connection error -> BleConnectionErrorRoute",
                 HolderSessionState.Complete.Failed(
                     SessionError(
                         "This is a unit test",
@@ -158,10 +158,10 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                     )
                 )
             ) {
-                instanceOf<BtConnectionErrorRoute>(
-                    BtConnectionErrorRoute::class.java
+                instanceOf<BleConnectionErrorRoute>(
+                    BleConnectionErrorRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<BtConnectionErrorRoute>()
+                    currentBackStackEntry?.toRoute<BleConnectionErrorRoute>()
                 )
             },
             Triple(
