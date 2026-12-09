@@ -48,6 +48,11 @@ internal fun BleConnectionErrorScreen(
     val tryAgainButtonRes = R.string.holder_bluetooth_connection_error_primary_button
     val cancelButtonRes = R.string.holder_bluetooth_connection_error_secondary_button
 
+    val onCancel: () -> Unit = {
+        viewModel.sendCancelButtonEvent(context.getEnglishString(cancelButtonRes))
+        isExiting = true
+    }
+
     val metrics = rememberMetricsStateHolder()
     LaunchedEffect(Unit) {
         metrics.putScreenState("BleConnectionErrorScreen")
@@ -55,7 +60,7 @@ internal fun BleConnectionErrorScreen(
     }
 
     // Disabled while exiting so that the back press from onExitJourney reaches the host app.
-    BackHandler(enabled = !isExiting) { isExiting = true }
+    BackHandler(enabled = !isExiting, onBack = onCancel)
 
     LaunchedEffect(isExiting) {
         if (isExiting) {
@@ -72,12 +77,7 @@ internal fun BleConnectionErrorScreen(
             )
             viewModel.onTryAgain()
         },
-        onCancel = {
-            viewModel.sendCancelButtonEvent(
-                context.getEnglishString(cancelButtonRes)
-            )
-            isExiting = true
-        }
+        onCancel = onCancel
     )
 }
 
@@ -121,7 +121,7 @@ private fun BleConnectionErrorTitle(horizontalPadding: Dp) {
     GdsHeading(
         text = stringResource(R.string.holder_bluetooth_connection_error_title),
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(horizontal = horizontalPadding),
         textAlign = GdsHeadingAlignment.CenterAligned
     )
