@@ -136,6 +136,13 @@ class AndroidPeripheralBluetoothTransport(
     override suspend fun notifySessionEnd(): Unit = withContext(
         ioDispatcher + "$logTag.NotifySessionEnd".asCoroutineName()
     ) {
+        val currentState = _state.value
+        if (currentState is PeripheralBluetoothState.Error &&
+            currentState.reason == PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+        ) {
+            logger.debug(logTag, "END command not sent - Bluetooth is turned off")
+            return@withContext
+        }
         val result = gattServerManager.notifySessionEnd()
         if (result == SessionEndStateQueued.Success) {
             // allow time for the END notification to be sent before closing the GATT server
@@ -186,6 +193,20 @@ class AndroidPeripheralBluetoothTransport(
                         "Rejecting connection from ${event.address} - service not ready"
                     )
                     gattServerManager.cancelCurrentConnection()
+                    suppressStateEmission = true
+                }
+            }
+
+            is GattServerEvent.Disconnected -> {
+                if (!event.isSessionEnd &&
+                    _state.value == PeripheralBluetoothState.Error(
+                        PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                    )
+                ) {
+                    logger.debug(
+                        logTag,
+                        "Suppressing disconnection from ${event.address} - Bluetooth is off"
+                    )
                     suppressStateEmission = true
                 }
             }

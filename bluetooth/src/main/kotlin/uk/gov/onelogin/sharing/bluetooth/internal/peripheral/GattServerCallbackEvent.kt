@@ -60,6 +60,10 @@ internal sealed interface GattServerCallbackEvent {
 
     data class MtuChanged(val device: BluetoothDevice?, val mtu: Int) : GattServerCallbackEvent
 
+    /** Signals the BLE stack has finished sending a notification, so the next may be queued. */
+    data class NotificationSent(val device: BluetoothDevice?, val status: Int) :
+        GattServerCallbackEvent
+
     sealed interface DescriptorWriteRequest : GattServerCallbackEvent {
         data class Valid(
             val device: BluetoothDevice,

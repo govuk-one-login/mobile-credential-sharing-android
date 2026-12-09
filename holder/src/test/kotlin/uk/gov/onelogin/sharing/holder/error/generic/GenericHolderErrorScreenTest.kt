@@ -59,7 +59,8 @@ class GenericHolderErrorScreenTest {
 
     private val errorTemplateViewModel by lazy {
         ErrorScreenTemplateViewModel(
-            analyticsLogger = analyticsLogger
+            analyticsLogger = analyticsLogger,
+            orchestrator = orchestrator
         )
     }
 
