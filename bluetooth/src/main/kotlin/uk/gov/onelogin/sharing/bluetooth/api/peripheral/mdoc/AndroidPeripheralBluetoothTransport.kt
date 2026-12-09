@@ -62,6 +62,7 @@ class AndroidPeripheralBluetoothTransport(
         cancelCurrentJobs()
         gattServerManager.cancelCurrentConnection()
         gattServerManager.close()
+        stopAdvertising()
         bluetoothStateMonitor.stop()
         bluetoothStateMonitor.reset()
     }

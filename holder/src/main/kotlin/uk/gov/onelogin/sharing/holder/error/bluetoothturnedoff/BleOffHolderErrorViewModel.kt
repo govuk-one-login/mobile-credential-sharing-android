@@ -31,6 +31,7 @@ class BleOffHolderErrorViewModel(
 
     fun onBack() = viewModelScope.launch {
         analyticsLogger.bleOffHolderBack()
+        orchestrator.reset()
     }
 
     fun sendScreenEvent(name: String) = viewModelScope.launch {
