@@ -26,6 +26,7 @@ import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedExc
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
+import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 
 private typealias InputParameters = Triple<
     String,
@@ -151,9 +152,11 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 HolderSessionState.Complete.Failed(
                     SessionError(
                         "This is a unit test",
-                        BluetoothDisconnectedException(
-                            "This is a bluetooth exception",
-                            Exception()
+                        SessionErrorReason.InvalidBluetoothState(
+                            BluetoothDisconnectedException(
+                                "This is a bluetooth exception",
+                                Exception()
+                            )
                         )
                     )
                 )
