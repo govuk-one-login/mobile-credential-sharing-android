@@ -466,6 +466,9 @@ class HolderOrchestrator(
                 )
             }
         }
+        appCoroutineScope.launch {
+            peripheralBluetoothTransport.reset()
+        }
     }
 
     private fun enterGraceWindow() {

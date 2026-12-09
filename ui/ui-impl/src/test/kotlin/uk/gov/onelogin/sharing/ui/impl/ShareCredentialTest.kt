@@ -26,6 +26,7 @@ import io.mockk.mockk
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,8 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
 import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
+import uk.gov.onelogin.sharing.sdk.api.presenter.PresentCredentialGraph
+import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
 
 @RunWith(RobolectricTestParameterInjector::class)
@@ -53,20 +56,22 @@ class ShareCredentialTest {
 
     private val analyticsLogger = StoredAnalyticsLogger()
 
-    private val appGraph by lazy {
-        createTestAppGraph(analyticsLogger = analyticsLogger)
-    }
-
     private val expectedCloseEvent = Button(
         text = "Close",
         params = walletSharingRequiredParameters
     ).asLegacyEvent()
 
-    private val holderGraph by lazy {
-        createTestHolderGraph(appGraph)
-    }
+    private lateinit var holderGraph: PresentCredentialGraph
 
     private lateinit var controller: TestNavHostController
+
+    private lateinit var appGraph: CredentialSharingAppGraph
+
+    @Before
+    fun setup() {
+        appGraph = createTestAppGraph(analyticsLogger = analyticsLogger)
+        holderGraph = createTestHolderGraph(appGraph)
+    }
 
     @Test
     @UiThreadTest

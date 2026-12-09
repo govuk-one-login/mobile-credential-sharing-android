@@ -18,6 +18,7 @@ import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolut
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.navigateToHolderUserCancellationScreen
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentNavigationExt.navigateToHolderConsentScreen
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
+import uk.gov.onelogin.sharing.holder.error.bluetoothturnedoff.BleOffHolderErrorNavigationExt.navigateToBleOffHolderError
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorNavigationExt.navigateToGenericHolderError
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavigationExt.navigateToUnfulfillableError
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.navigateToGetReadyToShare
@@ -31,11 +32,13 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.Bluetoo
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeNavigationExt.navigateToQrCodeScreen
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessNavigationExt.navigateToHolderSuccessScreen
-import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_CONNECTION_ERROR
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_RESTRICTED
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_TURNED_OFF
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.GENERIC
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.SuccessReason
 import uk.gov.onelogin.sharing.orchestration.holder.session.ProgressPresentation
-import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 
 /**
  * Creates a [LaunchedEffect] that monitors the [holderSessionState].
@@ -232,25 +235,39 @@ private fun handleHolderSessionFailure(
     navController: NavHostController,
     context: Context
 ) {
-    if ((state.sessionReason as? SessionErrorReason.UnrecoverableThrowable)
-            ?.exception is BluetoothDisconnectedException
-    ) {
-        navController.navigateToBluetoothConnectionErrorRoute(
-            errorTitle(
-                context,
-                BluetoothSessionError.BluetoothConnectionError
+    when (state.analyseFailureReason()) {
+        BLUETOOTH_CONNECTION_ERROR -> {
+            navController.navigateToBluetoothConnectionErrorRoute(
+                errorTitle(
+                    context,
+                    BluetoothSessionError.BluetoothConnectionError
+                )
             )
-        )
-    } else if (state.isUnrecoverableBluetoothPrerequisite()) {
-        navController.navigateToBleRestricted {
-            popUpTo<HolderRoutes> {
-                inclusive = true
+        }
+
+        BLUETOOTH_RESTRICTED -> {
+            navController.navigateToBleRestricted {
+                popUpTo<HolderRoutes> {
+                    inclusive = true
+                }
             }
         }
-    } else {
-        navController.navigateToGenericHolderError {
-            popUpTo<HolderRoutes> {
-                inclusive = true
+
+        BLUETOOTH_TURNED_OFF -> {
+            navController.navigateToBleOffHolderError(
+                {
+                    popUpTo<HolderRoutes> {
+                        inclusive = true
+                    }
+                }
+            )
+        }
+
+        GENERIC -> {
+            navController.navigateToGenericHolderError {
+                popUpTo<HolderRoutes> {
+                    inclusive = true
+                }
             }
         }
     }
