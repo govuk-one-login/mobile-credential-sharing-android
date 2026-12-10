@@ -99,4 +99,10 @@
     <string name="qr_code_lets_them_send_list_of_details">It lets them send you a list of the details they need to check.</string>
     <string name="review_list_before_agreeing_to_share">You’ll review this list before agreeing to share your details with them.</string>
     <string name="qr_code_to_get_list_of_details">QR code to get the list of details you need to share</string>
+    
+    <!-- BLE connection error -->
+    <string name="problem_with_your_bluetooth_connection">Problem with your Bluetooth connection</string>
+    <string name="you_need_to_try_again_with_a_new_qr_code">You need to try again with a new QR code.</string>
+    <string name="you_may_be_able_to_use_a_physical_document">If this does not work you may be able to use a physical document instead.</string>
+    <string name="try_again_with_a_new_qr_code">Try again with a new QR code</string>
 </resources>

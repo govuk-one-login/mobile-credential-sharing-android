@@ -105,4 +105,10 @@
 
     <string name="holder_sharing_details_label">Rhannu eich manylion</string>
     <string name="holder_getting_details_label">Casglu rhestr o fanylion</string>
+
+    <!-- BLE connection error -->
+    <string name="problem_with_your_bluetooth_connection">Problem gyda’ch cysylltiad Bluetooth</string>
+    <string name="you_need_to_try_again_with_a_new_qr_code">Mae angen i chi geisio eto gyda chod QR newydd.</string>
+    <string name="you_may_be_able_to_use_a_physical_document">Os nad yw hyn yn gweithio, efallai y gallwch ddefnyddio dogfen gorfforol yn lle hynny.</string>
+    <string name="try_again_with_a_new_qr_code">Rhowch gynnig arall gyda chod QR newydd</string>
 </resources>

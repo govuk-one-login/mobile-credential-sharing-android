@@ -11,13 +11,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import uk.gov.onelogin.sharing.core.presentation.bluetooth.BluetoothSessionError
-import uk.gov.onelogin.sharing.core.presentation.bluetooth.errorTitle
-import uk.gov.onelogin.sharing.holder.HolderNavigationExtensions.navigateToBluetoothConnectionErrorRoute
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionNavigationExt.navigateToAwaitingVerifierResolutionScreen
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.navigateToHolderUserCancellationScreen
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentNavigationExt.navigateToHolderConsentScreen
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
+import uk.gov.onelogin.sharing.holder.error.failed.bluetoothconnection.BleConnectionErrorNavigationExt.navigateToBleConnectionError
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorNavigationExt.navigateToGenericHolderError
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavigationExt.navigateToUnfulfillableError
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.navigateToGetReadyToShare
@@ -31,11 +29,11 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.Bluetoo
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeNavigationExt.navigateToQrCodeScreen
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessNavigationExt.navigateToHolderSuccessScreen
-import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
+import uk.gov.onelogin.sharing.orchestration.holder.session.FailureCategory
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.SuccessReason
 import uk.gov.onelogin.sharing.orchestration.holder.session.ProgressPresentation
-import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
+import uk.gov.onelogin.sharing.orchestration.holder.session.ResolutionResult
 
 /**
  * Creates a [LaunchedEffect] that monitors the [holderSessionState].
@@ -48,13 +46,11 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 @Composable
 fun MonitorHolderSessionState(
     holderSessionState: StateFlow<HolderSessionState>,
-    navController: NavHostController,
-    context: Context = LocalContext.current
+    navController: NavHostController
 ) {
     LaunchedEffect(Unit) {
         holderSessionState.map { state ->
             convertSessionStateToNavigation(
-                context,
                 navController,
                 state
             )
@@ -80,7 +76,6 @@ fun MonitorHolderSessionState(
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 internal suspend fun convertSessionStateToNavigation(
-    context: Context,
     navController: NavHostController,
     state: HolderSessionState,
     dispatcher: CoroutineDispatcher = Dispatchers.Default
@@ -150,7 +145,7 @@ internal suspend fun convertSessionStateToNavigation(
 
         is HolderSessionState.Complete.Failed -> {
             {
-                handleHolderSessionFailure(state, navController, context)
+                handleHolderSessionFailure(state, navController)
             }
         }
 
@@ -229,30 +224,21 @@ private fun convertPreflightStateToNavigation(
 
 private fun handleHolderSessionFailure(
     state: HolderSessionState.Complete.Failed,
-    navController: NavHostController,
-    context: Context
+    navController: NavHostController
 ) {
-    if ((state.sessionReason as? SessionErrorReason.UnrecoverableThrowable)
-            ?.exception is BluetoothDisconnectedException
-    ) {
-        navController.navigateToBluetoothConnectionErrorRoute(
-            errorTitle(
-                context,
-                BluetoothSessionError.BluetoothConnectionError
-            )
-        )
-    } else if (state.isUnrecoverableBluetoothPrerequisite()) {
-        navController.navigateToBleRestricted {
-            popUpTo<HolderRoutes> {
-                inclusive = true
-            }
-        }
-    } else {
-        navController.navigateToGenericHolderError {
-            popUpTo<HolderRoutes> {
-                inclusive = true
-            }
-        }
+    val exitJourneyOptions: NavOptionsBuilder.() -> Unit = {
+        popUpTo<HolderRoutes> { inclusive = true }
+    }
+    val category = (state.presentation.result as? ResolutionResult.Failed)?.category
+
+    when {
+        category == FailureCategory.BluetoothConnection ->
+            navController.navigateToBleConnectionError(exitJourneyOptions)
+
+        state.isUnrecoverableBluetoothPrerequisite() ->
+            navController.navigateToBleRestricted(exitJourneyOptions)
+
+        else -> navController.navigateToGenericHolderError(exitJourneyOptions)
     }
 }
 
