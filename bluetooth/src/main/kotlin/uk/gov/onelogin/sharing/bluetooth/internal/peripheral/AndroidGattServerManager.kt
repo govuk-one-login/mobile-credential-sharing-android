@@ -74,10 +74,8 @@ class AndroidGattServerManager(
     @Volatile
     private var serviceUuid: UUID? = null
 
-    @SuppressLint("MissingPermission")
-    private val eventEmitter = GattServerEventEmitter {
-        handleGattEvent(it)
-    }
+    private val callbackLock = Any()
+    private var callbackOwner: Any? = null
 
     @Volatile
     private var mtu = MIN_MTU
@@ -98,8 +96,9 @@ class AndroidGattServerManager(
     private val notificationSent = Channel<Int>(capacity = Channel.CONFLATED)
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-    override fun open(serviceUuid: UUID) {
+    override fun open(serviceUuid: UUID): Unit = synchronized(callbackLock) {
         val gattService = gattServiceFactory(serviceUuid)
+        callbackOwner = null
         this.serviceUuid = serviceUuid
         isTerminating = false
         reassembler.clear()
@@ -110,9 +109,17 @@ class AndroidGattServerManager(
                     GattServerError.BLUETOOTH_PERMISSION_MISSING
                 )
             )
-            return
+            return@synchronized
         }
 
+        val owner = Any()
+        callbackOwner = owner
+        // Android can deliver callbacks after a GATT server has closed.
+        val eventEmitter = GattServerEventEmitter { event ->
+            synchronized(callbackLock) {
+                if (callbackOwner === owner) handleGattEvent(event)
+            }
+        }
         val server = bluetoothManager.openGattServer(
             context,
             GattServerCallback(
@@ -124,24 +131,26 @@ class AndroidGattServerManager(
         logger.debug(logTag, "starting server: $server")
 
         if (server == null) {
+            callbackOwner = null
             _events.tryEmit(GattServerEvent.Error(GattServerError.GATT_NOT_AVAILABLE))
-            return
+            return@synchronized
         }
 
+        gattServer = server
         server.clearServices()
         server.addService(gattService)
-
-        gattServer = server
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-    override fun close() {
-        gattServer?.close()
+    override fun close(): Unit = synchronized(callbackLock) {
+        callbackOwner = null
+        val server = gattServer
         gattServer = null
         connectedDevice = null
         serviceUuid = null
         isSessionEnd = false
         mtu = MIN_MTU
+        server?.close()
         _events.tryEmit(GattServerEvent.ServiceStopped)
     }
 
@@ -363,12 +372,19 @@ class AndroidGattServerManager(
      */
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun handleExceededMaxBufferSize() {
+        val owner = callbackOwner ?: return
         isTerminating = true
         coroutineScope.launch {
-            notifySessionEnd()
+            synchronized(callbackLock) {
+                if (callbackOwner !== owner) return@launch
+                notifySessionEnd()
+            }
             delay(BLE_SEND_NOTIFICATION_DELAY.milliseconds)
-            cancelCurrentConnection()
-            _events.tryEmit(GattServerEvent.Error(GattServerError.EXCEEDED_MAX_BUFFER_SIZE))
+            synchronized(callbackLock) {
+                if (callbackOwner !== owner) return@launch
+                cancelCurrentConnection()
+                _events.tryEmit(GattServerEvent.Error(GattServerError.EXCEEDED_MAX_BUFFER_SIZE))
+            }
         }
     }
 

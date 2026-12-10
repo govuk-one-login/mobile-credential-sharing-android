@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.bluetooth.ble
 
+import kotlinx.coroutines.Deferred
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingParameters
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiseData
 import uk.gov.onelogin.sharing.bluetooth.internal.advertising.AdvertisingCallback
@@ -23,7 +24,8 @@ class FakeBluetoothAdvertiserProvider : BluetoothAdvertiserProvider {
         this.callback = callback
     }
 
-    override fun stopAdvertisingSet() {
+    override fun stopAdvertisingSet(): Deferred<Unit>? {
         stopCalled++
+        return null
     }
 }

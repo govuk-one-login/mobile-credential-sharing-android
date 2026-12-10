@@ -309,7 +309,7 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
-    fun `Denied success resets orchestrator`() = runTest {
+    fun `Denied success dismisses the Holder result without resetting`() = runTest {
         val orchestrator = FakeOrchestrator(
             initialHolderState = MutableStateFlow(
                 HolderSessionState.Complete.Success(
@@ -325,8 +325,9 @@ class ShareCredentialTest {
         composeTestRule.setContent { ShareCredential(component = presenter) }
 
         composeTestRule.waitUntil(
-            "Denied success should reset the orchestrator"
-        ) { orchestrator.resetCount == 1 }
+            "Denied success should dismiss the Holder result"
+        ) { orchestrator.dismissCount == 1 }
+        assertEquals(0, orchestrator.resetCount)
     }
 
     @Test
@@ -446,6 +447,7 @@ class ShareCredentialTest {
         }
 
         composeTestRule.onNodeWithText("Details shared").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Go back to documents").assertIsDisplayed()
         composeTestRule.onNodeWithTag("progressIndicator").assertDoesNotExist()
         assertEquals(0, orchestrator.startCount)
     }

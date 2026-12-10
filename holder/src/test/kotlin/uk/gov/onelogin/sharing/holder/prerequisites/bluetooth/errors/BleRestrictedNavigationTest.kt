@@ -1,7 +1,6 @@
 package uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors
 
 import android.content.Context
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +17,7 @@ import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -61,22 +61,29 @@ class BleRestrictedNavigationTest {
     )
 
     @Test
-    fun `Can navigate to BLE restricted screen`() = runTest {
-        composeTestRule.run {
-            setContent {
-                controller = prepareController(LocalContext.current)
-                Render()
+    fun `Leaving the BLE restricted route dismisses it without redispatching to the same screen`() =
+        runTest {
+            composeTestRule.run {
+                setContent {
+                    controller = prepareController(LocalContext.current)
+                    Render()
+                }
+
+                onNodeWithRole(Role.Button).performClick()
+
+                waitUntil {
+                    controller.currentBackStackEntry?.toRoute<BleRestrictedRoute>() != null
+                }
+
+                assertValidUi()
+
+                performGoBackClick()
+                waitUntil { controller.currentDestination?.route == "entry" }
+
+                assertEquals(1, orchestrator.dismissCount)
+                assertEquals(0, orchestrator.resetCount)
             }
-
-            onNodeWithRole(Role.Button).performClick()
-
-            waitUntil {
-                controller.currentBackStackEntry?.toRoute<BleRestrictedRoute>() != null
-            }
-
-            assertValidUi()
         }
-    }
 
     private fun prepareController(context: Context): TestNavHostController =
         TestNavHostController(context).apply {

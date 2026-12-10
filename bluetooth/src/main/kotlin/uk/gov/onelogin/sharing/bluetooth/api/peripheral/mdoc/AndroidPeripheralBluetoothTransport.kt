@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,12 +58,12 @@ class AndroidPeripheralBluetoothTransport(
     @Volatile
     internal var isServiceReady: Boolean = false
 
-    private fun cancelCurrentJobs() {
-        monitoringJob.cancel()
-        monitoringJob = monitorServerEvents()
+    private suspend fun replaceMonitoringJob(serviceUuid: UUID? = null) {
+        monitoringJob.cancelAndJoin()
+        monitoringJob = monitorServerEvents(serviceUuid)
     }
 
-    private fun monitorServerEvents(): Job = coroutineScope.launch(
+    private fun monitorServerEvents(serviceUuid: UUID? = null): Job = coroutineScope.launch(
         ioDispatcher + "$logTag.BluetoothMonitoring".asCoroutineName(),
         start = CoroutineStart.LAZY
     ) {
@@ -84,7 +85,7 @@ class AndroidPeripheralBluetoothTransport(
         }
         launch("$logTag.HandleGattServerEvent".asCoroutineName()) {
             gattServerManager.events.distinctUntilChanged().collect {
-                handleGattEvent(it)
+                handleGattEvent(it, serviceUuid)
             }
         }
     }
@@ -92,7 +93,7 @@ class AndroidPeripheralBluetoothTransport(
     override suspend fun start(serviceUuid: UUID): Unit = withContext(
         ioDispatcher + "$logTag.Start".asCoroutineName()
     ) {
-        cancelCurrentJobs()
+        replaceMonitoringJob(serviceUuid)
         isServiceReady = false
         _state.value = PeripheralBluetoothState.Idle
 
@@ -113,14 +114,17 @@ class AndroidPeripheralBluetoothTransport(
 
     override suspend fun stop(sendEndCommand: Boolean): Unit =
         withContext(ioDispatcher + "$logTag.Stop".asCoroutineName()) {
-            cancelCurrentJobs()
-            if (sendEndCommand) {
-                notifySessionEnd()
+            replaceMonitoringJob()
+            try {
+                if (sendEndCommand) {
+                    notifySessionEnd()
+                }
+                bluetoothStateMonitor.stop()
+                stopAdvertising()
+            } finally {
+                gattServerManager.close()
+                _state.value = PeripheralBluetoothState.Idle
             }
-            bluetoothStateMonitor.stop()
-            stopAdvertising()
-            gattServerManager.close()
-            _state.value = PeripheralBluetoothState.Idle
         }
 
     override suspend fun notifySessionEnd(): Unit = withContext(
@@ -173,7 +177,7 @@ class AndroidPeripheralBluetoothTransport(
         logger.debug(logTag, "Advertising ${state::class.java.simpleName}")
     }
 
-    private fun handleGattEvent(event: GattServerEvent) {
+    private fun CoroutineScope.handleGattEvent(event: GattServerEvent, serviceUuid: UUID?) {
         var suppressStateEmission = false
         when (event) {
             is GattServerEvent.Connected -> {
@@ -202,10 +206,10 @@ class AndroidPeripheralBluetoothTransport(
             }
 
             is GattServerEvent.ServiceAdded -> {
-                coroutineScope.launch(
-                    ioDispatcher + "$logTag.StartAdvertising".asCoroutineName()
-                ) {
-                    startAdvertising(event.service.uuid)
+                if (serviceUuid == null || event.service.uuid == serviceUuid) {
+                    launch("$logTag.StartAdvertising".asCoroutineName()) {
+                        startAdvertising(event.service.uuid)
+                    }
                 }
             }
 

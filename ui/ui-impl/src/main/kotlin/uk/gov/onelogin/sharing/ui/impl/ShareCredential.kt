@@ -133,8 +133,8 @@ internal fun ShareCredential(
         navController = navController
     )
 
-    LaunchedEffect(Unit) {
-        scope.launch {
+    LaunchedEffect(orchestrator) {
+        withContext(defaultDispatcher) {
             if (holderSessionState.value is HolderSessionState.NotStarted) {
                 orchestrator.start()
             }

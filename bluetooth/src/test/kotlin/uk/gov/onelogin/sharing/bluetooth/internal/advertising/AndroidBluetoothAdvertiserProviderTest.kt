@@ -8,6 +8,8 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlin.test.assertFailsWith
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,32 +61,35 @@ internal class AndroidBluetoothAdvertiserProviderTest {
     }
 
     @Test
-    fun `stop clears internal callback`() {
-        val provider = AndroidBluetoothAdvertiserProvider(
-            bluetoothAdapter = FakeBluetoothAdapterProvider(isEnabled = true),
-            logger = logger
-        )
-        val callback1 = AdvertisingCallbackStub()
-        val callback2 = AdvertisingCallbackStub()
+    fun `replacement cannot start while stop acknowledgement is pending`() {
+        startAdvertising()
+        val platformCallback = callbackSlot.captured
+        val stopped = checkNotNull(provider.stopAdvertisingSet())
+        Assert.assertFalse(stopped.isCompleted)
+        Assert.assertSame(stopped, provider.stopAdvertisingSet())
 
+        val attemptedReplacement = AdvertisingCallbackStub()
         provider.startAdvertisingSet(
             AdvertisingParameters(),
             stubBleAdvertiseData(),
-            callback1
+            attemptedReplacement
         )
-
-        provider.stopAdvertisingSet()
-
-        provider.startAdvertisingSet(
-            AdvertisingParameters(),
-            stubBleAdvertiseData(),
-            callback2
-        )
-
-        Assert.assertNotEquals(
+        Assert.assertEquals(
             AdvertisingFailureReason.ALREADY_STARTED,
-            callback2.advertisingFailureReason
+            attemptedReplacement.advertisingFailureReason
         )
+
+        platformCallback.onAdvertisingSetStopped(null)
+        Assert.assertTrue(stopped.isCompleted)
+
+        val replacement = AdvertisingCallbackStub()
+        startAdvertising(replacement)
+        callbackSlot.captured.onAdvertisingSetStarted(
+            null,
+            0,
+            AdvertisingSetCallback.ADVERTISE_SUCCESS
+        )
+        Assert.assertTrue(replacement.started)
     }
 
     @Test
@@ -165,24 +170,63 @@ internal class AndroidBluetoothAdvertiserProviderTest {
     }
 
     @Test
-    fun `stop surfaces security exception as failure`() {
+    fun `callbacks from a stopped request leave its replacement registered`() {
+        startAdvertising()
+        val stoppedCallback = callbackSlot.captured
+        provider.stopAdvertisingSet()
+        stoppedCallback.onAdvertisingSetStopped(null)
+
+        val replacement = AdvertisingCallbackStub()
+        startAdvertising(replacement)
+        val replacementCallback = callbackSlot.captured
+
+        stoppedCallback.onAdvertisingSetStarted(null, 0, AdvertisingSetCallback.ADVERTISE_SUCCESS)
+        stoppedCallback.onAdvertisingSetStopped(null)
+        val duplicate = AdvertisingCallbackStub()
+        provider.startAdvertisingSet(AdvertisingParameters(), stubBleAdvertiseData(), duplicate)
+
+        Assert.assertFalse(callback.started)
+        Assert.assertEquals(
+            AdvertisingFailureReason.ALREADY_STARTED,
+            duplicate.advertisingFailureReason
+        )
+
+        replacementCallback.onAdvertisingSetStarted(
+            null,
+            0,
+            AdvertisingSetCallback.ADVERTISE_SUCCESS
+        )
+        Assert.assertTrue(replacement.started)
+        provider.stopAdvertisingSet()
+        verify(exactly = 1) { advertiser.stopAdvertisingSet(replacementCallback) }
+    }
+
+    @Test
+    fun `stop surfaces security exception as failure`() = runTest {
         every {
             advertiser.stopAdvertisingSet(any())
         } throws SecurityException()
 
         startAdvertising()
 
-        provider.stopAdvertisingSet()
-
-        Assert.assertEquals(
-            AdvertisingFailureReason.ADVERTISE_FAILED_SECURITY_EXCEPTION,
-            callback.advertisingFailureReason
-        )
+        val stopped = checkNotNull(provider.stopAdvertisingSet())
+        assertFailsWith<SecurityException> { stopped.await() }
 
         assert(logger.contains("Security exception"))
     }
 
-    private fun startAdvertising() {
+    @Test
+    fun `disabled Bluetooth releases a pending stop without a platform callback`() {
+        startAdvertising()
+        val stopped = checkNotNull(provider.stopAdvertisingSet())
+        Assert.assertFalse(stopped.isCompleted)
+
+        adapter.setEnabled(false)
+        Assert.assertNull(provider.stopAdvertisingSet())
+        Assert.assertTrue(stopped.isCompleted)
+    }
+
+    private fun startAdvertising(callback: AdvertisingCallback = this.callback) {
         every {
             advertiser.startAdvertisingSet(
                 any(),

@@ -21,9 +21,6 @@ internal fun HolderCancellationScreen(
 
     CancellationScreen(
         modifier = modifier,
-        onCancel = {
-            viewModel.reset()
-            onCancelJourney()
-        }
+        onCancel = { viewModel.dismiss(onCancelJourney) }
     )
 }

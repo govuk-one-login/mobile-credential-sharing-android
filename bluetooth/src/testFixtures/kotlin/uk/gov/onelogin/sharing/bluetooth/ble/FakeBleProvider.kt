@@ -1,5 +1,7 @@
 package uk.gov.onelogin.sharing.bluetooth.ble
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingFailureReason
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingParameters
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiseData
@@ -12,6 +14,8 @@ class FakeBleProvider : BleProvider {
     var parameters: AdvertisingParameters? = null
     var data: BleAdvertiseData? = null
     var callback: AdvertisingCallback? = null
+    var confirmStopImmediately = true
+    private var pendingStop: CompletableDeferred<Unit>? = null
 
     override fun isBluetoothEnabled(): Boolean = enabled
 
@@ -26,9 +30,11 @@ class FakeBleProvider : BleProvider {
         this.callback = callback
     }
 
-    override fun stopAdvertising() {
-        requireNotNull(callback) { "Must call startAdvertising first" }
-        callback?.onAdvertisingStopped()
+    override fun stopAdvertising(): Deferred<Unit>? {
+        if (callback == null) return null
+        val stop = pendingStop ?: CompletableDeferred<Unit>().also { pendingStop = it }
+        if (confirmStopImmediately || !enabled) triggerOnAdvertisingStopped()
+        return stop
     }
 
     fun triggerOnAdvertisingStarted() {
@@ -44,5 +50,7 @@ class FakeBleProvider : BleProvider {
     fun triggerOnAdvertisingStopped() {
         requireNotNull(callback) { "Must call startAdvertising first" }
         callback?.onAdvertisingStopped()
+        pendingStop?.complete(Unit)
+        pendingStop = null
     }
 }

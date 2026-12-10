@@ -10,13 +10,20 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.every
 import io.mockk.mockk
 import java.util.UUID
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.equalTo
@@ -27,6 +34,8 @@ import org.junit.runner.RunWith
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertiserState
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingError
+import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiseData
+import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiser
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.StartAdvertisingException
 import uk.gov.onelogin.sharing.bluetooth.api.core.BluetoothStatus
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.GattServerError
@@ -309,6 +318,101 @@ class AndroidPeripheralBluetoothTransportTest {
             transport,
             hasMonitoringJob(isActive(false))
         )
+    }
+
+    @Test
+    fun `stop waits for pending advertising start to finish cancelling`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        val finishStartupCancellation = CompletableDeferred<Unit>()
+        val startupBegan = CompletableDeferred<Unit>()
+        val startupCancelling = CompletableDeferred<Unit>()
+        val delayedAdvertiser = object : BleAdvertiser by advertiser {
+            override suspend fun startAdvertise(bleAdvertiseData: BleAdvertiseData) {
+                startupBegan.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    startupCancelling.complete(Unit)
+                    withContext(NonCancellable) { finishStartupCancellation.await() }
+                }
+            }
+        }
+        val transport = AndroidPeripheralBluetoothTransport(
+            bleAdvertiser = delayedAdvertiser,
+            gattServerManager = gattServerManager,
+            bluetoothStateMonitor = bluetoothStateMonitor,
+            coroutineScope = backgroundScope,
+            logger = logger,
+            ioDispatcher = dispatcherRule.testDispatcher
+        )
+        val service = mockk<BluetoothGattService>()
+        every { service.uuid } returns uuid
+        transport.start(uuid)
+        gattServerManager.emitEvent(GattServerEvent.ServiceAdded(service))
+        runCurrent()
+        assertTrue(startupBegan.isCompleted)
+
+        val stopping = backgroundScope.async { transport.stop(sendEndCommand = false) }
+        try {
+            runCurrent()
+            assertTrue(startupCancelling.isCompleted)
+            assertFalse(stopping.isCompleted)
+            assertEquals(0, gattServerManager.closeCalls)
+        } finally {
+            finishStartupCancellation.complete(Unit)
+        }
+
+        stopping.await()
+        assertEquals(1, advertiser.stopCalls)
+        assertEquals(1, gattServerManager.closeCalls)
+    }
+
+    @Test
+    fun `service added for a superseded UUID does not restart advertising`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        val supersededService = mockk<BluetoothGattService>()
+        val currentService = mockk<BluetoothGattService>()
+        val currentUuid = UUID.randomUUID()
+        every { supersededService.uuid } returns uuid
+        every { currentService.uuid } returns currentUuid
+
+        transport.start(uuid)
+        transport.stop(sendEndCommand = false)
+        transport.start(currentUuid)
+        gattServerManager.emitEvent(GattServerEvent.ServiceAdded(supersededService))
+        advanceUntilIdle()
+
+        assertEquals(0, advertiser.startCalls)
+
+        gattServerManager.emitEvent(GattServerEvent.ServiceAdded(currentService))
+        advanceUntilIdle()
+
+        assertEquals(1, advertiser.startCalls)
+        assertEquals(currentUuid, advertiser.lastAdvertiseData?.serviceUuid)
+    }
+
+    @Test
+    fun `stop closes the GATT server even when advertising shutdown fails`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        val failingAdvertiser = object : BleAdvertiser by advertiser {
+            override suspend fun stopAdvertise() = error("Advertising stop was not confirmed")
+        }
+        val transport = AndroidPeripheralBluetoothTransport(
+            bleAdvertiser = failingAdvertiser,
+            gattServerManager = gattServerManager,
+            bluetoothStateMonitor = bluetoothStateMonitor,
+            coroutineScope = backgroundScope,
+            logger = logger,
+            ioDispatcher = dispatcherRule.testDispatcher
+        )
+        transport.start(uuid)
+
+        assertFailsWith<IllegalStateException> { transport.stop(sendEndCommand = false) }
+
+        assertEquals(1, gattServerManager.closeCalls)
     }
 
     @Test
