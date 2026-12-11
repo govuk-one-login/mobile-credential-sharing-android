@@ -99,4 +99,9 @@
     <string name="qr_code_lets_them_send_list_of_details">It lets them send you a list of the details they need to check.</string>
     <string name="review_list_before_agreeing_to_share">You’ll review this list before agreeing to share your details with them.</string>
     <string name="qr_code_to_get_list_of_details">QR code to get the list of details you need to share</string>
+
+    <!-- QR Screenshot Alert -->
+    <string name="qr_screenshot_alert_title" translatable="true">You cannot use a screenshot</string>
+    <string name="qr_screenshot_alert_body" translatable="true">You need to show the QR code in the app. A screenshot of it will not work.</string>
+    <string name="qr_screenshot_alert_ok_button" translatable="true">OK</string>
 </resources>

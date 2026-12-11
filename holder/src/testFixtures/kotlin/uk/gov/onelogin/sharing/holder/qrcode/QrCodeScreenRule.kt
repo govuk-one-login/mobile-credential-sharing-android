@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.test.core.app.ApplicationProvider
@@ -146,4 +147,21 @@ class QrCodeScreenRule(
     fun scrollToQrCode() = onNodeWithContentDescription(
         resources.getString(R.string.holder_qr_code_alt_text)
     ).performScrollTo()
+
+    fun assertScreenshotAlertIsDisplayed() {
+        onNodeWithText(resources.getString(R.string.qr_screenshot_alert_title))
+            .assertIsDisplayed()
+        onNodeWithText(resources.getString(R.string.qr_screenshot_alert_body))
+            .assertIsDisplayed()
+        onNodeWithText(resources.getString(R.string.qr_screenshot_alert_ok_button))
+            .assertIsDisplayed()
+    }
+
+    fun assertScreenshotAlertDoesNotExist() =
+        onNodeWithText(resources.getString(R.string.qr_screenshot_alert_title))
+            .assertDoesNotExist()
+
+    fun performScreenshotAlertOkClick() =
+        onNodeWithText(resources.getString(R.string.qr_screenshot_alert_ok_button))
+            .performClick()
 }

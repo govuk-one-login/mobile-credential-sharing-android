@@ -117,7 +117,44 @@ class QrCodeViewModelTest {
         )
     }
 
+    @Test
+    fun `Screenshot alert is hidden by default`() = runTest(mainDispatcherRule.testDispatcher) {
+        assertThat(viewModel.showScreenshotAlert.value, equalTo(false))
+    }
+
+    @Test
+    fun `Taking a screenshot shows the alert`() = runTest(mainDispatcherRule.testDispatcher) {
+        viewModel.onScreenshotTaken()
+        assertThat(viewModel.showScreenshotAlert.value, equalTo(true))
+    }
+
+    @Test
+    fun `Tapping OK hides the alert and logs a button event`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            viewModel.onScreenshotTaken()
+            viewModel.onScreenshotAlertOk(OK_BUTTON_TEXT).join()
+
+            assertThat(viewModel.showScreenshotAlert.value, equalTo(false))
+            assertThat(
+                analyticsLogger,
+                hasSentEvents(
+                    contains(QrCodeViewModelTestData.expectedScreenshotAlertOkEvent)
+                )
+            )
+        }
+
+    @Test
+    fun `Dismissing the alert hides it without logging a button event`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            viewModel.onScreenshotTaken()
+            viewModel.onScreenshotAlertDismissed()
+
+            assertThat(viewModel.showScreenshotAlert.value, equalTo(false))
+            assertThat(analyticsLogger.sentAnalyticsEvents.isEmpty(), equalTo(true))
+        }
+
     private companion object {
         const val FRESH_QR_PAYLOAD = "Fresh QR code"
+        const val OK_BUTTON_TEXT = QrCodeViewModelTestData.SCREENSHOT_ALERT_OK_BUTTON_TEXT
     }
 }

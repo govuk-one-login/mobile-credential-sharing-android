@@ -1,9 +1,21 @@
 package uk.gov.onelogin.sharing.holder.qrcode
 
+import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -237,6 +249,91 @@ class QrCodeScreenTest {
             assertQrCodeIsDisplayed()
         }
     }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `A screenshot reported by the device shows the alert over the QR code`() =
+        runTest(dispatcherRule.testDispatcher) {
+            val screenCaptureCallback = slot<Activity.ScreenCaptureCallback>()
+            val activity = mockk<Activity>(relaxed = true)
+            every {
+                activity.registerScreenCaptureCallback(any(), capture(screenCaptureCallback))
+            } just Runs
+
+            composeTestRule.run {
+                setContent {
+                    CompositionLocalProvider(LocalActivity provides activity) { Render() }
+                }
+                assertScreenshotAlertDoesNotExist()
+
+                screenCaptureCallback.captured.onScreenCaptured()
+
+                assertScreenshotAlertIsDisplayed()
+                assertQrCodeIsDisplayed()
+            }
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `A screenshot while the QR code is hidden shows the alert without a QR code`() =
+        runTest(dispatcherRule.testDispatcher) {
+            initialHolderState = HolderSessionStateStubs.presentingHiddenEngagementStub
+            val screenCaptureCallback = slot<Activity.ScreenCaptureCallback>()
+            val activity = mockk<Activity>(relaxed = true)
+            every {
+                activity.registerScreenCaptureCallback(any(), capture(screenCaptureCallback))
+            } just Runs
+
+            composeTestRule.run {
+                setContent {
+                    CompositionLocalProvider(LocalActivity provides activity) { Render() }
+                }
+                assertQrCodeDoesNotExist()
+                assertScreenshotAlertDoesNotExist()
+
+                screenCaptureCallback.captured.onScreenCaptured()
+
+                assertScreenshotAlertIsDisplayed()
+                assertQrCodeDoesNotExist()
+            }
+        }
+
+    @Test
+    fun `Tapping OK closes the alert, returns to the QR code and logs a button event`() =
+        runTest(dispatcherRule.testDispatcher) {
+            composeTestRule.run {
+                setContent { Render() }
+                viewModel.onScreenshotTaken()
+                performScreenshotAlertOkClick()
+
+                assertScreenshotAlertDoesNotExist()
+                assertQrCodeIsDisplayed()
+            }
+            assertThat(
+                analyticsLogger,
+                hasSentEvents(
+                    contains(
+                        QrCodeViewModelTestData.expectedScreenEvent,
+                        QrCodeViewModelTestData.expectedScreenshotAlertOkEvent
+                    )
+                )
+            )
+        }
+
+    @Test
+    fun `System back closes the alert and returns to the QR code`() =
+        runTest(dispatcherRule.testDispatcher) {
+            composeTestRule.run {
+                setContent { Render() }
+                viewModel.onScreenshotTaken()
+                assertScreenshotAlertIsDisplayed()
+
+                Espresso.pressBack()
+
+                assertScreenshotAlertDoesNotExist()
+                assertQrCodeIsDisplayed()
+            }
+        }
 
     private fun QrCodeScreenRule.assertQrCodeIsHiddenWithinScreen() {
         assertHeadingIsDisplayed()
