@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uk.gov.onelogin.sharing.testapp.credential.attribute.select.SelectCredentialAttributesNavigationExt.navigateToVerifierAttributesSelection
 import uk.gov.onelogin.sharing.testapp.credential.select.SelectCredentialNavigationExt.navigateToHolderCredentialSelection
+import uk.gov.onelogin.sharing.testapp.walkthrough.WalkthroughNavigationExt.navigateToWalkthrough
 
 object HomeNavigationExt {
 
@@ -27,7 +28,8 @@ object HomeNavigationExt {
                     scope.launch {
                         controller.navigateToVerifierAttributesSelection()
                     }
-                }
+                },
+                onStartWalkthrough = { controller.navigateToWalkthrough() }
             )
         }
     }

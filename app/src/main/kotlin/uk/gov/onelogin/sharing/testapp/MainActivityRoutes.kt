@@ -20,6 +20,7 @@ import uk.gov.onelogin.sharing.testapp.home.HomeNavigationExt.configureTestAppHo
 import uk.gov.onelogin.sharing.testapp.verifier.VerifierTestAppJourneyNavigationExt.configureVerifierJourneyWrapper
 import uk.gov.onelogin.sharing.testapp.verifier.auth.issuer.IssuerRootCertificateProvider
 import uk.gov.onelogin.sharing.testapp.verifier.auth.reader.ReaderRootCertificateProvider
+import uk.gov.onelogin.sharing.testapp.walkthrough.WalkthroughNavigationExt.configureWalkthrough
 
 @Suppress("LongParameterList")
 object MainActivityRoutes {
@@ -47,6 +48,7 @@ object MainActivityRoutes {
                     .trustedReaderCertificates()
             )
         }
+        configureWalkthrough(navController)
         configureVerifierAttributesSelection(navController)
         configureVerifierJourneyWrapper { _, verificationRequest ->
             verifyCredentialSdk.verifier(
