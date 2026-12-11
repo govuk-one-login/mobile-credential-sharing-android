@@ -274,6 +274,31 @@ class QrCodeScreenTest {
         }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `A screenshot while the QR code is hidden shows the alert without a QR code`() =
+        runTest(dispatcherRule.testDispatcher) {
+            initialHolderState = HolderSessionStateStubs.presentingHiddenEngagementStub
+            val screenCaptureCallback = slot<Activity.ScreenCaptureCallback>()
+            val activity = mockk<Activity>(relaxed = true)
+            every {
+                activity.registerScreenCaptureCallback(any(), capture(screenCaptureCallback))
+            } just Runs
+
+            composeTestRule.run {
+                setContent {
+                    CompositionLocalProvider(LocalActivity provides activity) { Render() }
+                }
+                assertQrCodeDoesNotExist()
+                assertScreenshotAlertDoesNotExist()
+
+                screenCaptureCallback.captured.onScreenCaptured()
+
+                assertScreenshotAlertIsDisplayed()
+                assertQrCodeDoesNotExist()
+            }
+        }
+
+    @Test
     fun `Tapping OK closes the alert, returns to the QR code and logs a button event`() =
         runTest(dispatcherRule.testDispatcher) {
             composeTestRule.run {
