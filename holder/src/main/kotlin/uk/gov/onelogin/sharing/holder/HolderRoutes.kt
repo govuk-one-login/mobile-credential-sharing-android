@@ -21,6 +21,7 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothNav
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedNavigationExt.configureDeviceBleDenied
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedNavigationExt.configureBleRestricted
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedNavigationExt.configureBluetoothPermissionDenied
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsNavigationExt.configureBluetoothPermissionSettings
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeNavigationExt.configureQrCodeScreen
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessNavigationExt.configureHolderSuccessScreen
 
@@ -39,6 +40,7 @@ data object HolderRoutes {
             configureQrCodeScreen()
             configureBleRestricted()
             configureBluetoothPermissionDenied()
+            configureBluetoothPermissionSettings()
             configureDeviceBleDenied()
             configureHolderConsentScreen()
             configureLoadingScreen()
