@@ -43,9 +43,15 @@ class HolderCancellationDialogContentsTest {
         FakeOrchestrator(initialHolderState = holderState)
     }
     private val analyticsLogger = FakeAnalyticsLogger()
+    private val stopTheCheck: suspend () -> Unit = {
+        if (holderState.value is HolderSessionState.AwaitingUserConsent) {
+            orchestrator.denyConsent()
+        } else {
+            orchestrator.cancel()
+        }
+    }
     private val viewModel by lazy {
         HolderCancellationDialogViewModel(
-            orchestrator = orchestrator,
             analyticsLogger = analyticsLogger,
             ioDispatcher = dispatcherRule.testDispatcher
         )
@@ -172,7 +178,7 @@ class HolderCancellationDialogContentsTest {
         composeTestRule.run {
             setContent {
                 CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
-                    GdsTheme { HolderCancellationDialogContents() }
+                    GdsTheme { HolderCancellationDialogContents(onStopTheCheck = stopTheCheck) }
                 }
             }
             assertContentsAreDisplayed()
@@ -189,6 +195,7 @@ class HolderCancellationDialogContentsTest {
     private fun Render() {
         GdsTheme {
             HolderCancellationDialogContents(
+                onStopTheCheck = stopTheCheck,
                 viewModel = viewModel,
                 onDismiss = composeTestRule::incrementDismissCount
             )

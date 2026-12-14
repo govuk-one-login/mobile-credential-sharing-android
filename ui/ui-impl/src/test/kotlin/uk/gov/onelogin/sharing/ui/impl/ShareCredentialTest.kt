@@ -210,6 +210,60 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
+    fun `Stopping the check from the dialog cancels the journey when not awaiting consent`() =
+        runTest {
+            val orchestrator = FakeOrchestrator(
+                initialHolderState = MutableStateFlow(HolderSessionState.ProcessingEstablishment())
+            )
+            val presenter = FakeCredentialPresenter(
+                appGraph = appGraph,
+                orchestrator = orchestrator
+            )
+
+            performCloseJourneyViaButton(presenter)
+            composeTestRule.onNodeWithText(STOP_THE_CHECK_BUTTON).performClick()
+
+            composeTestRule.waitUntil(
+                "Stopping the check should have cancelled the journey!"
+            ) { orchestrator.cancelCount == 1 }
+            assertEquals(0, orchestrator.denyConsentCount)
+        }
+
+    @Test
+    @UiThreadTest
+    fun `Stopping the check from the dialog denies consent when awaiting consent`() = runTest {
+        val orchestrator = FakeOrchestrator(
+            initialHolderState = MutableStateFlow(
+                HolderSessionState.AwaitingUserConsent(
+                    request = mockk(relaxed = true),
+                    presentation = ConsentPresentation(
+                        documents = emptyList(),
+                        privacyPolicyUrl = "https://verifier.example/privacy",
+                        organizationName = "Organisation Ltd"
+                    )
+                )
+            )
+        )
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = orchestrator
+        )
+
+        composeTestRule.run {
+            setContent { SetupExtendedShareCredential(presenter) }
+            waitForIdle()
+            onAllNodesWithText("Cancel and go back to documents").onFirst().performClick()
+            waitForIdle()
+            onNodeWithText(STOP_THE_CHECK_BUTTON).performClick()
+        }
+
+        composeTestRule.waitUntil(
+            "Stopping the check should have denied consent!"
+        ) { orchestrator.denyConsentCount == 1 }
+    }
+
+    @Test
+    @UiThreadTest
     fun `Close button cancels the journey for certain states`(
         @TestParameter state: HolderSessionState = namedTestValues(
             "Presenting QR code" to HolderSessionStateStubs.presentingEngagementStub,
@@ -561,5 +615,6 @@ class ShareCredentialTest {
 
     private companion object {
         const val STOP_CHECK_DIALOG_TITLE = "Are you sure you want to stop the check?"
+        const val STOP_THE_CHECK_BUTTON = "Stop the check"
     }
 }

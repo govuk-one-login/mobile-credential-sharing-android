@@ -21,12 +21,14 @@ import uk.gov.onelogin.sharing.holder.R
 /**
  * The "Are you sure you want to stop the check?" confirmation dialogue, wired up to the journey.
  *
- * @param viewModel Handles the button behaviour and analytics.
+ * @param onStopTheCheck Stops the running journey, e.g. cancelling or denying consent.
+ * @param viewModel Handles the button analytics.
  * @param onDismiss Called when the dialogue should close without stopping the check; for example
  * when the User chooses to continue with the check, or taps outside / goes back.
  */
 @Composable
 fun HolderCancellationDialogContents(
+    onStopTheCheck: suspend () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HolderCancellationDialogViewModel = metroViewModel(),
     onDismiss: () -> Unit = {}
@@ -41,7 +43,9 @@ fun HolderCancellationDialogContents(
     }
 
     HolderCancellationDialog(
-        onStopTheCheck = { viewModel.stopTheCheck(context.getEnglishString(stopButtonRes)) },
+        onStopTheCheck = {
+            viewModel.stopTheCheck(context.getEnglishString(stopButtonRes), onStopTheCheck)
+        },
         onContinueWithTheCheck = {
             viewModel.continueWithTheCheck(context.getEnglishString(continueButtonRes))
             onDismiss()

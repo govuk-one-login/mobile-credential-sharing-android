@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,7 +107,7 @@ internal fun ShareCredential(
     var contentHeight by remember { mutableIntStateOf(0) }
     var cancelJob by remember { mutableStateOf<Job?>(null) }
     var dismissJob by remember { mutableStateOf<Job?>(null) }
-    var showCancellationDialog by remember { mutableStateOf(false) }
+    var showCancellationDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.isComplete()) {
         if (state.isComplete()) showCancellationDialog = false
@@ -179,6 +180,13 @@ internal fun ShareCredential(
 
         if (showCancellationDialog) {
             HolderCancellationDialogContents(
+                onStopTheCheck = {
+                    if (holderSessionState.value is HolderSessionState.AwaitingUserConsent) {
+                        orchestrator.denyConsent()
+                    } else {
+                        orchestrator.cancel()
+                    }
+                },
                 onDismiss = { showCancellationDialog = false }
             )
         }
