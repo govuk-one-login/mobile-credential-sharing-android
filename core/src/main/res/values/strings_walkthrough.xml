@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="walkthrough_back">Back</string>
     <string name="walkthrough_close">Close</string>
     <string name="walkthrough_done">Done</string>
     <string name="walkthrough_next">Next</string>

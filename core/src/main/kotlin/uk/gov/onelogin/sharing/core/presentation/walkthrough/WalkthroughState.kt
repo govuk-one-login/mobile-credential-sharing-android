@@ -4,6 +4,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,12 +16,6 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * Navigation state for [Walkthrough].
- *
- * Controls are derived from the settled page, so they only update once a transition completes.
- * Page changes are ignored while a transition is in progress, so repeated input cannot skip pages.
- */
 @Stable
 internal class WalkthroughState(val pagerState: PagerState, private val scope: CoroutineScope) {
     private var isAnimating by mutableStateOf(false)
@@ -28,7 +23,13 @@ internal class WalkthroughState(val pagerState: PagerState, private val scope: C
     val page: Int get() = pagerState.settledPage
     val isFirstPage: Boolean get() = page == 0
     val isFinalPage: Boolean get() = page == pagerState.pageCount - 1
-    val isTransitioning: Boolean get() = isAnimating || pagerState.isScrollInProgress
+
+    // Not isScrollInProgress, which is also true while scrolling vertically within a page.
+    val isTransitioning: Boolean by derivedStateOf {
+        isAnimating ||
+            pagerState.currentPage != pagerState.settledPage ||
+            pagerState.currentPageOffsetFraction != 0f
+    }
 
     fun back() {
         if (!isFirstPage) goToPage(page - 1)
@@ -51,10 +52,6 @@ internal class WalkthroughState(val pagerState: PagerState, private val scope: C
     }
 }
 
-/**
- * Restores the last settled page rather than the default [PagerState] saver's current page, which
- * can point at the incoming page when recreation interrupts a swipe.
- */
 @Composable
 internal fun rememberWalkthroughState(pageCount: Int): WalkthroughState {
     var savedPage by rememberSaveable { mutableIntStateOf(0) }

@@ -7,46 +7,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
 import uk.gov.android.ui.componentsv2.button.GdsButton
+import uk.gov.android.ui.componentsv2.button.GdsIconButtonDefaults
+import uk.gov.android.ui.componentsv2.topappbar.GdsTopAppBar
+import uk.gov.android.ui.patterns.leftalignedscreen.v3.LeftAlignedScreen
+import uk.gov.android.ui.theme.m3.GdsTheme
+import uk.gov.android.ui.theme.spacingDouble
 import uk.gov.onelogin.sharing.core.R
 import uk.gov.onelogin.sharing.core.presentation.preview.PreviewContent
 
 private const val PREVIEW_STEP_COUNT = 3
 
 /**
- * A multi-page guide that displays [steps] in order, starting on the first step.
+ * Shows [steps] in order
  *
- * Back and the bottom button are disabled while a page transition is in progress, and only update
- * once the new page settles. System Back moves back a page and is consumed on the first page, so it
- * never closes the walkthrough.
- *
- * @param steps The pages to display, in order. Must not be empty and must stay fixed for the
- * presentation.
- * @param onComplete Called on each accepted tap of the final page's button. The caller controls
- * dismissal.
- * @param onExit Called at most once per presentation when the User taps the exit button.
- * @param finalButtonTitle The label for the final page's button.
- * @param exitButtonTitle The label for the exit button.
+ * @param steps Must not be empty and must stay fixed for the presentation.
+ * @param onComplete Called on each tap of the final page's button
+ * @param onExit Called at most once per presentation.
  */
 @Composable
 fun Walkthrough(
@@ -64,14 +54,11 @@ fun Walkthrough(
 
     BackHandler(onBack = state::back)
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
+    Surface(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize()) {
             WalkthroughTopBar(
-                showBack = !state.isFirstPage,
-                backEnabled = !state.isTransitioning,
+                state = state,
                 exitButtonTitle = exitButtonTitle,
-                onBack = state::back,
                 onExit = {
                     if (!hasExited) {
                         hasExited = true
@@ -79,34 +66,18 @@ fun Walkthrough(
                     }
                 }
             )
-        },
-        bottomBar = {
-            WalkthroughBottomButton(
-                text = if (state.isFinalPage) {
-                    finalButtonTitle
-                } else {
-                    stringResource(R.string.walkthrough_next)
-                },
-                onClick = {
-                    when {
-                        state.isTransitioning -> Unit
-                        state.isFinalPage -> onComplete()
-                        else -> state.next()
-                    }
-                }
-            )
-        }
-    ) { contentPadding ->
-        HorizontalPager(
-            state = state.pagerState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-        ) { index ->
-            WalkthroughPage(
-                step = steps[index],
-                position = index + 1,
-                total = steps.size
+            HorizontalPager(
+                state = state.pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { index ->
+                WalkthroughPage(step = steps[index], position = index + 1, total = steps.size)
+            }
+            WalkthroughPrimaryButton(
+                state = state,
+                finalButtonTitle = finalButtonTitle,
+                onComplete = onComplete
             )
         }
     }
@@ -115,25 +86,15 @@ fun Walkthrough(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WalkthroughTopBar(
-    showBack: Boolean,
-    backEnabled: Boolean,
+    state: WalkthroughState,
     exitButtonTitle: String,
-    onBack: () -> Unit,
     onExit: () -> Unit
 ) {
-    TopAppBar(
-        title = {},
-        navigationIcon = {
-            if (showBack) {
-                IconButton(onClick = onBack, enabled = backEnabled) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = stringResource(R.string.walkthrough_back)
-                    )
-                }
-            }
-        },
-        actions = {
+    GdsTopAppBar(
+        navigationButton = GdsIconButtonDefaults.defaultBackContent()
+            .takeUnless { state.isFirstPage },
+        onClick = state::back,
+        menu = {
             TextButton(onClick = onExit) {
                 Text(text = exitButtonTitle)
             }
@@ -142,39 +103,53 @@ private fun WalkthroughTopBar(
 }
 
 @Composable
-private fun WalkthroughBottomButton(text: String, onClick: () -> Unit) {
+private fun WalkthroughPrimaryButton(
+    state: WalkthroughState,
+    finalButtonTitle: String,
+    onComplete: () -> Unit
+) {
     GdsButton(
-        text = text,
+        text = if (state.isFinalPage) {
+            finalButtonTitle
+        } else {
+            stringResource(R.string.walkthrough_next)
+        },
         buttonType = ButtonTypeV2.Primary(),
-        onClick = onClick,
+        onClick = {
+            when {
+                state.isTransitioning -> Unit
+                state.isFinalPage -> onComplete()
+                else -> state.next()
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(16.dp)
+            .padding(spacingDouble)
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WalkthroughPage(step: WalkthroughStep, position: Int, total: Int) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.walkthrough_step_indicator, position, total),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        step.content()
-    }
+    LeftAlignedScreen(
+        body = { horizontalPadding ->
+            Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                Text(
+                    text = stringResource(R.string.walkthrough_step_indicator, position, total),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                step.content()
+            }
+        }
+    )
 }
 
 @PreviewContent
 @Composable
 internal fun WalkthroughPreview() {
-    MaterialTheme {
+    GdsTheme {
         Walkthrough(
             steps = List(PREVIEW_STEP_COUNT) { index ->
                 WalkthroughStep {
