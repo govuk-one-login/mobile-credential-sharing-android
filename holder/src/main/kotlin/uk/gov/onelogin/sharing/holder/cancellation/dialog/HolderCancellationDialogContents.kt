@@ -26,7 +26,7 @@ import uk.gov.onelogin.sharing.holder.R
  * when the User chooses to continue with the check, or taps outside / goes back.
  */
 @Composable
-internal fun HolderCancellationDialogContents(
+fun HolderCancellationDialogContents(
     modifier: Modifier = Modifier,
     viewModel: HolderCancellationDialogViewModel = metroViewModel(),
     onDismiss: () -> Unit = {}

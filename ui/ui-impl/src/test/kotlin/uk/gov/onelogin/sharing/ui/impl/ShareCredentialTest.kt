@@ -178,12 +178,10 @@ class ShareCredentialTest {
                 waitForIdle()
             }
 
-            composeTestRule.waitUntil(
-                "Unexpected route found!: ${controller.currentDestination?.route}"
-            ) {
-                controller.currentDestination?.route
-                    ?.contains("HolderCancellationDialogRoute")
-                    ?: false
+            composeTestRule.waitUntil("Stop the check dialogue wasn't displayed!") {
+                composeTestRule.onAllNodesWithText(STOP_CHECK_DIALOG_TITLE)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
             }
         }
 
@@ -203,12 +201,10 @@ class ShareCredentialTest {
 
         performCloseJourneyViaButton(presenter)
 
-        composeTestRule.waitUntil(
-            "Unexpected route found!: ${controller.currentDestination?.route}"
-        ) {
-            controller.currentDestination?.route
-                ?.contains("HolderCancellationDialogRoute")
-                ?: false
+        composeTestRule.waitUntil("Stop the check dialogue wasn't displayed!") {
+            composeTestRule.onAllNodesWithText(STOP_CHECK_DIALOG_TITLE)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
     }
 
@@ -561,5 +557,9 @@ class ShareCredentialTest {
             navController = controller,
             viewModelFactory = uiGraph.metroViewModelFactory
         )
+    }
+
+    private companion object {
+        const val STOP_CHECK_DIALOG_TITLE = "Are you sure you want to stop the check?"
     }
 }

@@ -46,7 +46,7 @@ import uk.gov.onelogin.sharing.core.R as coreR
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
 import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
-import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
+import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogContents
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
@@ -106,6 +106,11 @@ internal fun ShareCredential(
     var contentHeight by remember { mutableIntStateOf(0) }
     var cancelJob by remember { mutableStateOf<Job?>(null) }
     var dismissJob by remember { mutableStateOf<Job?>(null) }
+    var showCancellationDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.isComplete()) {
+        if (state.isComplete()) showCancellationDialog = false
+    }
 
     val verticalDownAnimation: () -> Job = {
         dismissJob ?: animationScope.launch {
@@ -117,9 +122,7 @@ internal fun ShareCredential(
         if (dismissJob == null && cancelJob?.isActive != true) {
             cancelJob = scope.launch {
                 if (state.shouldConfirmCancellation()) {
-                    withContext(uiDispatcher) {
-                        navController.navigateToHolderUserCancellationDialog()
-                    }
+                    withContext(uiDispatcher) { showCancellationDialog = true }
                 } else {
                     orchestrator.cancel()
                     withContext(uiDispatcher) { verticalDownAnimation() }
@@ -172,6 +175,12 @@ internal fun ShareCredential(
                     configureHolderRoutes()
                 }
             }
+        }
+
+        if (showCancellationDialog) {
+            HolderCancellationDialogContents(
+                onDismiss = { showCancellationDialog = false }
+            )
         }
     }
 
