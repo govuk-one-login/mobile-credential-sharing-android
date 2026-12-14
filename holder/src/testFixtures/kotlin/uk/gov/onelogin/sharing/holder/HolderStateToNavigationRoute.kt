@@ -20,6 +20,7 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothRou
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedRoute
+import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.settings.BluetoothPermissionSettingsRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessRoute
 import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
@@ -84,6 +85,16 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                     BluetoothPermissionDeniedRoute::class.java
                 ).matches(
                     currentBackStackEntry?.toRoute<BluetoothPermissionDeniedRoute>()
+                )
+            },
+            Triple(
+                "'Preflight (Bluetooth permission permanently denied)' -> BluetoothPermissionSettingsRoute",
+                HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+            ) {
+                instanceOf<BluetoothPermissionSettingsRoute>(
+                    BluetoothPermissionSettingsRoute::class.java
+                ).matches(
+                    currentBackStackEntry?.toRoute<BluetoothPermissionSettingsRoute>()
                 )
             },
             Triple(

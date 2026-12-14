@@ -104,6 +104,15 @@ class HolderSessionStateTest {
     }
 
     @Test
+    fun `Preflight after permanent permission denied is cancellable but hides the close button`() {
+        val state = HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+
+        assertTrue { state.userCanCancel() }
+        assertFalse { state.shouldConfirmCancellation() }
+        assertTrue { state.hideCloseButton() }
+    }
+
+    @Test
     fun `Preflight shows the close button before Bluetooth has been denied`() {
         val state = Preflight(
             missingPrerequisites = listOf(
@@ -297,6 +306,26 @@ class HolderSessionStateTest {
             HolderSessionStateStubs.preflightBluetoothEnableDenied
                 .requiresBluetoothEnabledAfterDenial()
         }
+    }
+
+    @Test
+    fun `Preflight requires Bluetooth permission from settings when permanently denied`() {
+        assertTrue {
+            HolderSessionStateStubs.preflightBluetoothPermissionPermanentlyDenied
+                .requiresBluetoothPermissionFromSettings()
+        }
+    }
+
+    @Test
+    fun `Preflight does not require Bluetooth permission from settings otherwise`(
+        @TestParameter state: Preflight = testValues(
+            HolderSessionStateStubs.preflightWithoutBluetooth,
+            HolderSessionStateStubs.preflightBluetoothPermissionDenied,
+            HolderSessionStateStubs.preflightBluetoothEnableDenied,
+            HolderSessionStateStubs.preflightWithBluetooth(BluetoothState.PermissionUndetermined)
+        )
+    ) {
+        assertFalse { state.requiresBluetoothPermissionFromSettings() }
     }
 
     @Test

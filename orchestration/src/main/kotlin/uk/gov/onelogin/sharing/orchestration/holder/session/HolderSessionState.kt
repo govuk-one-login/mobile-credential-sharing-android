@@ -32,10 +32,15 @@ sealed class HolderSessionState :
     override fun shouldConfirmCancellation(): Boolean = this::class in cancelConfirmationRequired
 
     override fun hideCloseButton(): Boolean = when (this) {
-        is Preflight -> requiresBluetoothEnabledAfterDenial()
+        is Preflight ->
+            requiresBluetoothEnabledAfterDenial() || requiresBluetoothPermissionFromSettings()
+
         is ProcessingEstablishment -> !presentation.showCloseButton
+
         is ProcessingResponse -> !presentation.showCloseButton
+
         is AwaitingVerifierResolution -> !presentation.showCloseButton
+
         else -> this::class in hiddenCloseButtonStates
     }
 
@@ -100,6 +105,15 @@ sealed class HolderSessionState :
          */
         fun requiresBluetoothEnabledAfterDenial(): Boolean =
             enableBluetoothDenied && requiresBluetoothEnabled()
+
+        /**
+         * Bluetooth permissions permanently denied. The in-app prompt can no longer be shown, the
+         * user must grant permission in settings.
+         */
+        fun requiresBluetoothPermissionFromSettings(): Boolean = missingPrerequisites.any {
+            (it as? MissingPrerequisites.Bluetooth)?.state ==
+                BluetoothState.PermissionDeniedPermanently
+        }
     }
 
     /**
