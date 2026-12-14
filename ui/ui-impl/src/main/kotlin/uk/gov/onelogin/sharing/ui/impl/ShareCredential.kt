@@ -158,10 +158,7 @@ internal fun ShareCredential(
                 if (state.userCanCancel()) {
                     CloseButtonAppBar(
                         showClose = !state.hideCloseButton(),
-                        onCancel = {
-                            scope.launch { logCloseButtonEvent(analyticsLogger) }
-                            onCancel()
-                        }
+                        onCancel = onCancel
                     )
                 }
 
