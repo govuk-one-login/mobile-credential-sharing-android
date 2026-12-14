@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.holder.cancellation.dialog
 
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +19,7 @@ import org.hamcrest.Matchers.empty
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import uk.gov.android.ui.theme.m3.GdsTheme
 import uk.gov.logging.analytics.FakeAnalyticsLogger
 import uk.gov.logging.api.v3.v3dot1.logger.asLegacyEvent
@@ -125,6 +127,27 @@ class HolderCancellationDialogContentsTest {
         assertThat(orchestrator.denyConsentCount, equalTo(1))
         assertThat(analyticsLogger, contains(stopTheCheckEvent))
     }
+
+    @Test
+    fun `Pressing back dismisses the dialog without stopping the check or logging analytics`() =
+        runTest {
+            composeTestRule.run {
+                setContent { Render() }
+                waitForIdle()
+                runOnUiThread {
+                    (ShadowDialog.getLatestDialog() as ComponentDialog)
+                        .onBackPressedDispatcher
+                        .onBackPressed()
+                }
+                waitForIdle()
+
+                assertThat(dismissCount, equalTo(1))
+            }
+
+            assertThat(orchestrator.cancelCount, equalTo(0))
+            assertThat(orchestrator.denyConsentCount, equalTo(0))
+            assertThat(analyticsLogger.toList(), empty())
+        }
 
     @Config(qualifiers = "cy")
     @Test
