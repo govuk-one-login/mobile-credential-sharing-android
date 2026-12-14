@@ -11,6 +11,7 @@ import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gov.logging.api.v3.MemorisedLogger
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.awaitingUserConsentStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.hiddenEngagementPresentationStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.CompleteHolderSessionStates
@@ -155,6 +156,55 @@ class HolderSessionImplTest {
         initialState = state
 
         session.updateEngagementPresentation { it.withoutQr() }
+
+        MatcherAssert.assertThat(
+            session,
+            StateContainerMatchers.hasCurrentState(state)
+        )
+    }
+
+    @Test
+    fun `updateConsentPresentation updates in place without a validated transition`() = runTest {
+        val consent = awaitingUserConsentStub as HolderSessionState.AwaitingUserConsent
+        initialState = consent
+
+        Assert.assertFalse(
+            HolderSessionState.AwaitingUserConsent::class in session.getAvailableTransitions()
+        )
+
+        session.updateConsentPresentation { it.copy(isBusy = true) }
+
+        MatcherAssert.assertThat(
+            session,
+            StateContainerMatchers.hasCurrentState(
+                consent.copy(presentation = consent.presentation.copy(isBusy = true))
+            )
+        )
+    }
+
+    @Test
+    fun `updateConsentPresentation is a no-op when the presentation matches`() = runTest {
+        initialState = awaitingUserConsentStub
+
+        session.updateConsentPresentation { it.copy() }
+
+        MatcherAssert.assertThat(
+            session,
+            StateContainerMatchers.hasCurrentState(awaitingUserConsentStub)
+        )
+        assert(
+            "Transitioned from 'AwaitingUserConsent' to 'AwaitingUserConsent'" !in logger
+        )
+    }
+
+    @Test
+    fun `updateConsentPresentation is a no-op outside awaitingUserConsent`(
+        @TestParameter(valuesProvider = CompleteHolderSessionStates::class)
+        state: HolderSessionState
+    ) = runTest {
+        initialState = state
+
+        session.updateConsentPresentation { it.copy(isBusy = true) }
 
         MatcherAssert.assertThat(
             session,

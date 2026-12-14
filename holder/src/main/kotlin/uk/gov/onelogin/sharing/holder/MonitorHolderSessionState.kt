@@ -8,7 +8,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import uk.gov.onelogin.sharing.core.presentation.bluetooth.BluetoothSessionError
@@ -52,15 +54,17 @@ fun MonitorHolderSessionState(
     context: Context = LocalContext.current
 ) {
     LaunchedEffect(Unit) {
-        holderSessionState.map { state ->
-            convertSessionStateToNavigation(
-                context,
-                navController,
-                state
-            )
-        }.collect { navigationFunction ->
-            navigationFunction()
-        }
+        holderSessionState
+            .ignoreConsentUpdates()
+            .map { state ->
+                convertSessionStateToNavigation(
+                    context,
+                    navController,
+                    state
+                )
+            }.collect { navigationFunction ->
+                navigationFunction()
+            }
     }
 }
 
@@ -287,3 +291,14 @@ private fun convertSuccessStateToNavigation(
         }
     }
 }
+
+/**
+ * Drops consecutive [HolderSessionState.AwaitingUserConsent] states, as these only update the
+ * content of the consent screen. Navigating again would dismiss anything shown on top on top if it,
+ * e.g. the cancellation dialog.
+ */
+internal fun Flow<HolderSessionState>.ignoreConsentUpdates(): Flow<HolderSessionState> =
+    distinctUntilChanged { old, new ->
+        old is HolderSessionState.AwaitingUserConsent &&
+            new is HolderSessionState.AwaitingUserConsent
+    }

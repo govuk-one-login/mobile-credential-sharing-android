@@ -57,6 +57,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
+import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentationFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSession
@@ -250,13 +251,8 @@ class HolderOrchestrator(
                 "confirmConsent called in an invalid state: $state"
             }
             checkNotNull(state)
-            safeTransitionTo(
-                state.copy(
-                    presentation = state.presentation.copy(
-                        isBusy = true
-                    )
-                )
-            )
+            val activeSession = sessionFlow.value
+            activeSession.updateConsentPresentation { it.copy(isBusy = true) }
 
             val submission = PendingConsent(
                 sessionTranscript = checkNotNull(context.sessionTranscriptBytes) {
@@ -272,19 +268,11 @@ class HolderOrchestrator(
                 skDevice = checkNotNull(context.skDevice) { "Missing skDevice" }
             )
 
-            val activeSession = sessionFlow.value
             signingJob = appCoroutineScope.launch {
                 signAndRespond(submission, activeSession)
             }
         } catch (e: IllegalStateException) {
             consentInFlight.set(false)
-            state?.presentation?.let {
-                state.copy(
-                    presentation = it.copy(
-                        isBusy = true
-                    )
-                ).let(::safeTransitionTo)
-            }
             appCoroutineScope.launch {
                 sendTerminationAndFail(e)
             }
@@ -319,13 +307,7 @@ class HolderOrchestrator(
             // The user can retry, deny, or cancel.
             val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
             consentInFlight.set(false)
-            state?.presentation?.let {
-                state.copy(
-                    presentation = it.copy(
-                        isBusy = false
-                    )
-                ).let(::safeTransitionTo)
-            }
+            activeSession.updateConsentPresentation { it.copy(isBusy = false) }
             logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
         } catch (e: DeviceSignatureException) {
             handleFatalSigningFailure(e)
