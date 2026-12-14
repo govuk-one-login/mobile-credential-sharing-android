@@ -343,6 +343,10 @@ class ShareCredentialTest {
         composeTestRule.waitUntil {
             expectedCloseEvent in analyticsLogger.sentAnalyticsEvents
         }
+        assertEquals(
+            1,
+            analyticsLogger.sentAnalyticsEvents.count { it == expectedCloseEvent }
+        )
     }
 
     @Test
