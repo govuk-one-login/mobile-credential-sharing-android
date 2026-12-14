@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
+    <string name="holder_bluetooth_connection_error_title">@string/problem_with_your_bluetooth_connection</string>
+    <string name="holder_bluetooth_connection_error_body_1" tools:ignore="DuplicateStrings">@string/your_details_have_not_been_shared</string>
+    <string name="holder_bluetooth_connection_error_body_2">@string/you_need_to_try_again_with_a_new_qr_code</string>
+    <string name="holder_bluetooth_connection_error_body_3">@string/you_may_be_able_to_use_a_physical_document</string>
+    <string name="holder_bluetooth_connection_error_primary_button">@string/try_again_with_a_new_qr_code</string>
+    <string name="holder_bluetooth_connection_error_secondary_button" tools:ignore="DuplicateStrings">@string/cancel_and_go_back_to_documents</string>
+</resources>

@@ -31,7 +31,6 @@ import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenRoute
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
-import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.awaitingUserConsentStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
@@ -66,7 +65,6 @@ class MonitorHolderSessionStateTest {
             }
 
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = state
             ).invoke()
@@ -94,7 +92,6 @@ class MonitorHolderSessionStateTest {
             val startRoute = controller.currentBackStackEntry?.destination?.route
 
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.Complete.Expired
             ).invoke()
@@ -119,7 +116,6 @@ class MonitorHolderSessionStateTest {
 
             // Arrive on the QR screen (as during an active presentation / grace window).
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr")
@@ -133,7 +129,6 @@ class MonitorHolderSessionStateTest {
             // Refresh emits a transient NotStarted for the new session. While already presenting,
             // this must NOT navigate away (e.g. to the Prerequisites screen).
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.NotStarted
             ).invoke()
@@ -162,7 +157,6 @@ class MonitorHolderSessionStateTest {
             // From the journey start (not on the QR screen), NotStarted still routes to
             // Prerequisites as normal.
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.NotStarted
             ).invoke()
@@ -190,7 +184,6 @@ class MonitorHolderSessionStateTest {
 
             // First arrival at the QR screen.
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_a")
@@ -205,7 +198,6 @@ class MonitorHolderSessionStateTest {
             // A refreshed PresentingEngagement must not push another navigation; the QR content is
             // updated in place by the ViewModel.
             convertSessionStateToNavigation(
-                context = context,
                 navController = controller,
                 state = HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_b")

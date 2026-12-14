@@ -6,11 +6,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.navigation
 import kotlinx.serialization.Serializable
-import uk.gov.onelogin.sharing.core.presentation.bluetooth.BtConnectionErrorRoute.Companion.configureBluetoothConnectionErrorRoute
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionNavigationExt.configureAwaitingVerifierResolutionScreen
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.configureHolderUserCancellationScreen
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.configureHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentNavigationExt.configureHolderConsentScreen
+import uk.gov.onelogin.sharing.holder.error.failed.bluetoothconnection.BleConnectionErrorNavigationExt.configureBleConnectionError
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorNavigationExt.configureGenericHolderError
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavigationExt.configureUnfulfillableErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.configureGetReadyToShare
@@ -34,6 +34,7 @@ data object HolderRoutes {
         navigation<HolderRoutes>(startDestination = HolderPrerequisitesRoute) {
             configureHolderPrerequisitesScreen()
             configureGenericHolderError()
+            configureBleConnectionError()
             configureGetReadyToShare()
             configureTurnOnBluetooth()
             configureQrCodeScreen()
@@ -42,7 +43,6 @@ data object HolderRoutes {
             configureDeviceBleDenied()
             configureHolderConsentScreen()
             configureLoadingScreen()
-            configureBluetoothConnectionErrorRoute()
             configureAwaitingVerifierResolutionScreen()
             configureHolderSuccessScreen()
             configureHolderUserCancellationDialog()

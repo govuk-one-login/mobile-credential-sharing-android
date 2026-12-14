@@ -239,5 +239,29 @@ enum class DeferredStringsXmlData(
     HOLDER_UNFULFILLABLE_ERROR_TITLE(
         defersTo = R.string.details_requested_not_available,
         resourceId = R.string.holder_unfulfillable_error_title
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_TITLE(
+        defersTo = R.string.problem_with_your_bluetooth_connection,
+        resourceId = R.string.holder_bluetooth_connection_error_title
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_BODY_1(
+        defersTo = R.string.your_details_have_not_been_shared,
+        resourceId = R.string.holder_bluetooth_connection_error_body_1
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_BODY_2(
+        defersTo = R.string.you_need_to_try_again_with_a_new_qr_code,
+        resourceId = R.string.holder_bluetooth_connection_error_body_2
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_BODY_3(
+        defersTo = R.string.you_may_be_able_to_use_a_physical_document,
+        resourceId = R.string.holder_bluetooth_connection_error_body_3
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_PRIMARY_BUTTON(
+        defersTo = R.string.try_again_with_a_new_qr_code,
+        resourceId = R.string.holder_bluetooth_connection_error_primary_button
+    ),
+    HOLDER_BLUETOOTH_CONNECTION_ERROR_SECONDARY_BUTTON(
+        defersTo = R.string.cancel_and_go_back_to_documents,
+        resourceId = R.string.holder_bluetooth_connection_error_secondary_button
     )
 }

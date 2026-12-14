@@ -210,7 +210,12 @@ sealed class HolderSessionState :
          * The User cannot complete a digital credential verification journey due to encountering
          * an unresolvable error.
          */
-        data class Failed(val error: SessionError) : Complete(error.message) {
+        data class Failed(
+            val error: SessionError,
+            val presentation: ResolutionPresentation = ResolutionPresentation(
+                ResolutionResult.Failed(error.toFailureCategory())
+            )
+        ) : Complete(error.message) {
             val sessionReason: SessionErrorReason get() = error.reason
 
             /**

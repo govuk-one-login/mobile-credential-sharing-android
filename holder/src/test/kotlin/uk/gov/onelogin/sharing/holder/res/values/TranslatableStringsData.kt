@@ -280,6 +280,35 @@ enum class TranslatableStringsData(
             "en" to "Your details have not been shared.",
             "cy" to "Nid yw eich manylion wedi’u rhannu."
         )
+    ),
+    PROBLEM_WITH_YOUR_BLUETOOTH_CONNECTION(
+        resourceId = R.string.problem_with_your_bluetooth_connection,
+        translations = mapOf(
+            "en" to "Problem with your Bluetooth connection",
+            "cy" to "Problem gyda’ch cysylltiad Bluetooth"
+        )
+    ),
+    YOU_NEED_TO_TRY_AGAIN_WITH_A_NEW_QR_CODE(
+        resourceId = R.string.you_need_to_try_again_with_a_new_qr_code,
+        translations = mapOf(
+            "en" to "You need to try again with a new QR code.",
+            "cy" to "Mae angen i chi geisio eto gyda chod QR newydd."
+        )
+    ),
+    YOU_MAY_BE_ABLE_TO_USE_A_PHYSICAL_DOCUMENT(
+        resourceId = R.string.you_may_be_able_to_use_a_physical_document,
+        translations = mapOf(
+            "en" to "If this does not work you may be able to use a physical document instead.",
+            "cy" to
+                "Os nad yw hyn yn gweithio, efallai y gallwch ddefnyddio dogfen gorfforol yn lle hynny."
+        )
+    ),
+    TRY_AGAIN_WITH_A_NEW_QR_CODE(
+        resourceId = R.string.try_again_with_a_new_qr_code,
+        translations = mapOf(
+            "en" to "Try again with a new QR code",
+            "cy" to "Rhowch gynnig arall gyda chod QR newydd"
+        )
     )
     ;
 
