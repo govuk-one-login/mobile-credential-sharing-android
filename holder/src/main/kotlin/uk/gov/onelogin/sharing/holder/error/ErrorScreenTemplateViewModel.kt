@@ -5,24 +5,22 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 class ErrorScreenTemplateViewModel(
-    private val analyticsLogger: AnalyticsLogger,
-    private val orchestrator: Orchestrator.Holder
+    private val sharingViewModel: SharingViewModel
 ) : ViewModel() {
 
     private val _navigationEvent = MutableSharedFlow<NavigationEvent?>()
     val navigationEvent: SharedFlow<NavigationEvent?> = _navigationEvent
 
     fun exit() = viewModelScope.launch {
-        orchestrator.reset()
+        sharingViewModel.orchestrator.reset()
         _navigationEvent.emit(NavigationEvent.ExitJourney)
     }
 
     fun sendButtonEvent(name: String) = viewModelScope.launch {
-        analyticsLogger.buttonEvent(name)
+        sharingViewModel.analyticsLogger.buttonEvent(name)
     }
 }

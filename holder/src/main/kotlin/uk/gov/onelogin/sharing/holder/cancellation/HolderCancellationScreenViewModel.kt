@@ -2,8 +2,8 @@ package uk.gov.onelogin.sharing.holder.cancellation
 
 import androidx.lifecycle.ViewModel
 import uk.gov.onelogin.sharing.core.Resettable
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
-class HolderCancellationScreenViewModel(private val orchestrator: Orchestrator.Holder) :
+class HolderCancellationScreenViewModel(private val sharingViewModel: SharingViewModel) :
     ViewModel(),
-    Resettable by orchestrator
+    Resettable by sharingViewModel.orchestrator

@@ -6,14 +6,14 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uk.gov.onelogin.sharing.core.Resettable
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 class HolderSuccessViewModel(
-    val orchestrator: Orchestrator.Holder,
+    private val sharingViewModel: SharingViewModel,
     val dispatcher: CoroutineContext = Dispatchers.IO
 ) : ViewModel(),
     Resettable {
     override fun reset() {
-        viewModelScope.launch { orchestrator.reset() }
+        viewModelScope.launch { sharingViewModel.orchestrator.reset() }
     }
 }

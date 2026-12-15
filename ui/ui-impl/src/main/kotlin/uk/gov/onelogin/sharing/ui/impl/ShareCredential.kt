@@ -40,10 +40,10 @@ import kotlinx.coroutines.withContext
 import uk.gov.android.ui.theme.m3.GdsLocalColorScheme
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.R as coreR
-import uk.gov.onelogin.sharing.holder.HolderDependencies
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
 import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -75,6 +75,14 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
     }
     val navController = rememberNavController()
     val orchestrator = uiGraph.holderOrchestrator()
+    val sharingViewModel = remember(uiGraph) {
+        SharingViewModel(
+            orchestrator = orchestrator,
+            analyticsLogger = uiGraph.appGraph().analyticsLogger(),
+            resolvePrerequisiteAction = uiGraph.resolvePrerequisiteAction(),
+            retryPrerequisitesNavigator = uiGraph.retryPrerequisitesNavigator()
+        )
+    }
 
     ShareCredential(
         analyticsLogger = uiGraph.appGraph().analyticsLogger(),
@@ -82,12 +90,7 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
         holderSessionState = orchestrator.holderSessionState,
         modifier = modifier,
         navController = navController,
-        dependencies = HolderDependencies(
-            analyticsLogger = uiGraph.appGraph().analyticsLogger(),
-            orchestrator = orchestrator,
-            resolvePrerequisiteAction = uiGraph.resolvePrerequisiteAction(),
-            retryPrerequisitesNavigator = uiGraph.retryPrerequisitesNavigator()
-        )
+        sharingViewModel = sharingViewModel
     )
 }
 
@@ -102,7 +105,7 @@ internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
     orchestrator: Orchestrator.Holder,
     holderSessionState: StateFlow<HolderSessionState>,
-    dependencies: HolderDependencies,
+    sharingViewModel: SharingViewModel,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -176,7 +179,7 @@ internal fun ShareCredential(
                 startDestination = HolderRoutes,
                 modifier = Modifier.fillMaxSize()
             ) {
-                configureHolderRoutes(dependencies)
+                configureHolderRoutes(sharingViewModel)
             }
         }
     }

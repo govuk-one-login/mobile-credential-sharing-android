@@ -2,7 +2,6 @@ package uk.gov.onelogin.sharing.holder
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogViewModel
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentViewModel
@@ -17,103 +16,57 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrict
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedViewModel
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeViewModel
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessViewModel
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
-import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
-import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 
 /**
  * Single [ViewModelProvider.Factory] that creates every holder [ViewModel] from the shared
  * holder dependencies.
  */
-internal class HolderViewModelFactory(
-    private val orchestrator: Orchestrator.Holder,
-    private val analyticsLogger: AnalyticsLogger,
-    private val resolvePrerequisiteAction: ResolvePrerequisiteAction<HolderSessionState>,
-    private val retryPrerequisitesNavigator: RetryPrerequisitesNavigator<HolderSessionState>
-) : ViewModelProvider.Factory {
+internal class HolderViewModelFactory(private val sharingViewModel: SharingViewModel) :
+    ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST", "CyclomaticComplexMethod")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when (modelClass) {
         HolderCancellationScreenViewModel::class.java ->
-            HolderCancellationScreenViewModel(orchestrator)
+            HolderCancellationScreenViewModel(sharingViewModel)
 
         HolderCancellationDialogViewModel::class.java ->
-            HolderCancellationDialogViewModel(
-                orchestrator = orchestrator,
-                analyticsLogger = analyticsLogger
-            )
+            HolderCancellationDialogViewModel(sharingViewModel)
 
         HolderConsentViewModel::class.java ->
-            HolderConsentViewModel(
-                orchestrator = orchestrator,
-                analyticsLogger = analyticsLogger
-            )
+            HolderConsentViewModel(sharingViewModel)
 
         ErrorScreenTemplateViewModel::class.java ->
-            ErrorScreenTemplateViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator
-            )
+            ErrorScreenTemplateViewModel(sharingViewModel)
 
         GenericHolderErrorViewModel::class.java ->
-            GenericHolderErrorViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator
-            )
+            GenericHolderErrorViewModel(sharingViewModel)
 
         UnfulfillableErrorViewModel::class.java ->
-            UnfulfillableErrorViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator
-            )
+            UnfulfillableErrorViewModel(sharingViewModel)
 
         GetReadyToShareViewModel::class.java ->
-            GetReadyToShareViewModel(
-                navigator = retryPrerequisitesNavigator,
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator,
-                resolver = resolvePrerequisiteAction
-            )
+            GetReadyToShareViewModel(sharingViewModel)
 
         LoadingViewModel::class.java ->
-            LoadingViewModel(analyticsLogger = analyticsLogger)
+            LoadingViewModel(sharingViewModel)
 
         TurnOnBluetoothViewModel::class.java ->
-            TurnOnBluetoothViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator,
-                resolver = resolvePrerequisiteAction
-            )
+            TurnOnBluetoothViewModel(sharingViewModel)
 
         DeviceBleDeniedViewModel::class.java ->
-            DeviceBleDeniedViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator,
-                resolver = resolvePrerequisiteAction
-            )
+            DeviceBleDeniedViewModel(sharingViewModel)
 
         BleRestrictedViewModel::class.java ->
-            BleRestrictedViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator
-            )
+            BleRestrictedViewModel(sharingViewModel)
 
         BluetoothPermissionDeniedViewModel::class.java ->
-            BluetoothPermissionDeniedViewModel(
-                analyticsLogger = analyticsLogger,
-                orchestrator = orchestrator,
-                resolver = resolvePrerequisiteAction
-            )
+            BluetoothPermissionDeniedViewModel(sharingViewModel)
 
         QrCodeViewModel::class.java ->
-            QrCodeViewModel(
-                orchestrator = orchestrator,
-                analyticsLogger = analyticsLogger
-            )
+            QrCodeViewModel(sharingViewModel)
 
         HolderSuccessViewModel::class.java ->
-            HolderSuccessViewModel(orchestrator)
+            HolderSuccessViewModel(sharingViewModel)
 
         else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     } as T
