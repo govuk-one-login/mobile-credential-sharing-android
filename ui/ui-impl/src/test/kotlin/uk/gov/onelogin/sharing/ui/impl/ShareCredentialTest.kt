@@ -309,6 +309,48 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
+    fun `System back sends a navigation analytics event`(
+        @TestParameter state: HolderSessionState = namedTestValues(
+            "Preflight" to HolderSessionState.Preflight(emptyList()),
+            "Presenting QR code" to HolderSessionStateStubs.presentingEngagementStub
+        )
+    ) = runTest {
+        val orchestrator = FakeOrchestrator(initialHolderState = MutableStateFlow(state))
+        val presenter = FakeCredentialPresenter(appGraph = appGraph, orchestrator = orchestrator)
+        var backPressDispatcher: OnBackPressedDispatcherOwner? = null
+
+        composeTestRule.setContent {
+            backPressDispatcher = LocalOnBackPressedDispatcherOwner.current
+            val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
+                createGraphFactory<HolderUiGraph.Factory>()
+                    .create(presenter.appGraph, presenter.orchestrator)
+            }
+            controller = TestNavHostController(LocalContext.current).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+                navigatorProvider.addNavigator(DialogNavigator())
+            }
+
+            ShareCredential(
+                analyticsLogger = analyticsLogger,
+                orchestrator = orchestrator,
+                holderSessionState = orchestrator.holderSessionState,
+                viewModelFactory = uiGraph.metroViewModelFactory,
+                navController = controller
+            )
+        }
+        composeTestRule.waitForIdle()
+        backPressDispatcher!!.onBackPressedDispatcher.onBackPressed()
+        composeTestRule.waitUntil {
+            expectedCloseEvent in analyticsLogger.sentAnalyticsEvents
+        }
+        assertEquals(
+            1,
+            analyticsLogger.sentAnalyticsEvents.count { it == expectedCloseEvent }
+        )
+    }
+
+    @Test
+    @UiThreadTest
     fun `Denied success resets orchestrator`() = runTest {
         val orchestrator = FakeOrchestrator(
             initialHolderState = MutableStateFlow(

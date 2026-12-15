@@ -115,6 +115,7 @@ internal fun ShareCredential(
 
     val onCancel: () -> Unit = {
         if (dismissJob == null && cancelJob?.isActive != true) {
+            scope.launch { logCloseButtonEvent(analyticsLogger) }
             cancelJob = scope.launch {
                 if (state.shouldConfirmCancellation()) {
                     withContext(uiDispatcher) {
@@ -157,10 +158,7 @@ internal fun ShareCredential(
                 if (state.userCanCancel()) {
                     CloseButtonAppBar(
                         showClose = !state.hideCloseButton(),
-                        onCancel = {
-                            scope.launch { logCloseButtonEvent(analyticsLogger) }
-                            onCancel()
-                        }
+                        onCancel = onCancel
                     )
                 }
 
