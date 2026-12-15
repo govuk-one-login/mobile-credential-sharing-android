@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.allowBluetoothButton
@@ -40,6 +41,7 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavi
 @ViewModelKey
 class GetReadyToShareViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
 ) : ViewModel() {
@@ -79,7 +81,7 @@ class GetReadyToShareViewModel(
     }
 
     fun sendScreenEvent(): Job = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.getReadyToShareScreen()
+        analyticsLogger.getReadyToShareScreen()
     }
 
     fun onAllowBluetooth(launcher: ActivityResultLauncher<PrerequisiteAction>): Job =
@@ -88,10 +90,10 @@ class GetReadyToShareViewModel(
                 sharingViewModel.resolvePrerequisiteAction.resolve(launcher)
             }
 
-            sharingViewModel.analyticsLogger.allowBluetoothButton()
+            analyticsLogger.allowBluetoothButton()
         }
 
     fun onFindOutMore(): Job = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.findOutHowSharingWorksButton()
+        analyticsLogger.findOutHowSharingWorksButton()
     }
 }

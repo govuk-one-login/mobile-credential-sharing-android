@@ -78,7 +78,10 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
         )
     }
     val sharingGraph = remember(uiGraph) {
-        createGraphFactory<SharingGraph.Factory>().create(uiGraph.sharingViewModel())
+        createGraphFactory<SharingGraph.Factory>().create(
+            sharingViewModel = uiGraph.sharingViewModel(),
+            analyticsLogger = uiGraph.appGraph().analyticsLogger()
+        )
     }
     val navController = rememberNavController()
     val sharingViewModel = uiGraph.sharingViewModel()

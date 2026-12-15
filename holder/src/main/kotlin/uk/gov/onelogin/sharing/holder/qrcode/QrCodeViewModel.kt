@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeScreenAnalytics.qrCodeScreen
@@ -26,6 +27,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 @ViewModelKey
 class QrCodeViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
@@ -46,6 +48,6 @@ class QrCodeViewModel(
         )
 
     fun sendScreenEvent(screenName: String) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.qrCodeScreen(screenName)
+        analyticsLogger.qrCodeScreen(screenName)
     }
 }

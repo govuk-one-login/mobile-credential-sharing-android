@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothAnalytics.turnOnBluetoothButton
@@ -34,6 +35,7 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAct
 @ViewModelKey
 class TurnOnBluetoothViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel(),
     ResolvePrerequisiteAction<HolderSessionState> by sharingViewModel.resolvePrerequisiteAction {
@@ -63,10 +65,10 @@ class TurnOnBluetoothViewModel(
     }
 
     fun sendScreenEvent(context: Context) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.turnOnBluetoothScreen(context = context)
+        analyticsLogger.turnOnBluetoothScreen(context = context)
     }
 
     fun sendTurnOnBluetoothEvent(context: Context) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.turnOnBluetoothButton(context = context)
+        analyticsLogger.turnOnBluetoothButton(context = context)
     }
 }

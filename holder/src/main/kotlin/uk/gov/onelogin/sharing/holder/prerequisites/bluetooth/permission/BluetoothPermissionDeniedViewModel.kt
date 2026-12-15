@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedAnalytics.bluetoothPermissionDeniedAllowButton
@@ -34,6 +35,7 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAct
 @ViewModelKey
 class BluetoothPermissionDeniedViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel(),
     ResolvePrerequisiteAction<HolderSessionState> by sharingViewModel.resolvePrerequisiteAction {
@@ -63,14 +65,14 @@ class BluetoothPermissionDeniedViewModel(
     }
 
     fun sendScreenEvent(screenName: String) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.bluetoothPermissionDeniedScreen(screenName = screenName)
+        analyticsLogger.bluetoothPermissionDeniedScreen(screenName = screenName)
     }
 
     fun sendAllowEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.bluetoothPermissionDeniedAllowButton(buttonText = buttonText)
+        analyticsLogger.bluetoothPermissionDeniedAllowButton(buttonText = buttonText)
     }
 
     fun sendCancelEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        sharingViewModel.analyticsLogger.bluetoothPermissionDeniedCancelButton(buttonText = buttonText)
+        analyticsLogger.bluetoothPermissionDeniedCancelButton(buttonText = buttonText)
     }
 }

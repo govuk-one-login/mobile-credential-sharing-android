@@ -10,6 +10,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogAnalyticsEvents.continueWithTheCheckButton
@@ -21,11 +22,12 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 @ViewModelKey
 class HolderCancellationDialogViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val ioDispatcher: CoroutineContext = Dispatchers.IO
 ) : ViewModel() {
 
     fun stopTheCheck(buttonText: String): Job = viewModelScope.launch(ioDispatcher) {
-        sharingViewModel.analyticsLogger.stopTheCheckButton(buttonText)
+        analyticsLogger.stopTheCheckButton(buttonText)
         if (sharingViewModel.orchestrator.holderSessionState.value is HolderSessionState.AwaitingUserConsent) {
             sharingViewModel.orchestrator.denyConsent()
         } else {
@@ -34,6 +36,6 @@ class HolderCancellationDialogViewModel(
     }
 
     fun continueWithTheCheck(buttonText: String): Job = viewModelScope.launch(ioDispatcher) {
-        sharingViewModel.analyticsLogger.continueWithTheCheckButton(buttonText)
+        analyticsLogger.continueWithTheCheckButton(buttonText)
     }
 }

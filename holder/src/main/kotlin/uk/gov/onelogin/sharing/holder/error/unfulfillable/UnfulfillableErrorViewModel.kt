@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorAnalyticsEvents.unfulfillableErrorScreen
@@ -20,7 +21,8 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 @ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class UnfulfillableErrorViewModel(
-    private val sharingViewModel: SharingViewModel
+    private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger
 ) : ViewModel() {
 
     private val successReason = sharingViewModel.orchestrator.holderSessionState
@@ -33,7 +35,7 @@ class UnfulfillableErrorViewModel(
         )
 
     fun sendScreenEvent(name: String) = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.unfulfillableErrorScreen(
+        analyticsLogger.unfulfillableErrorScreen(
             name = name,
             reason = successReason.value
         )

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
 import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
@@ -38,6 +39,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 @ViewModelKey
 class HolderConsentViewModel(
     private val sharingViewModel: SharingViewModel,
+    private val analyticsLogger: AnalyticsLogger,
     private val showMoreAboutDvs: MutableStateFlow<Boolean> = MutableStateFlow(false),
     dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
@@ -72,29 +74,29 @@ class HolderConsentViewModel(
     )
 
     fun sendReviewWhatYouWillShareScreenEvent(screenName: String) = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.reviewWhatYouWillShareScreen(screenName)
+        analyticsLogger.reviewWhatYouWillShareScreen(screenName)
     }
 
     fun sendMoreAboutDvsScreenEvent(name: String) = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.moreAboutDvsScreen(name)
+        analyticsLogger.moreAboutDvsScreen(name)
     }
 
     fun onReadPrivacyNotice() = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.readPrivacyNoticeButton()
+        analyticsLogger.readPrivacyNoticeButton()
         showMoreAboutDvs.update { true }
     }
 
     fun onAccept() = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.agreeAndShareButton()
+        analyticsLogger.agreeAndShareButton()
         sharingViewModel.orchestrator.confirmConsent()
     }
 
     fun onCancelAndGoBack() = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.cancelAndGoBackButton()
+        analyticsLogger.cancelAndGoBackButton()
     }
 
     fun onOpenDvsPrivacyPolicy(buttonText: String) = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.buttonEvent(buttonText)
+        analyticsLogger.buttonEvent(buttonText)
     }
 
     fun onDeny() = viewModelScope.launch {
@@ -102,7 +104,7 @@ class HolderConsentViewModel(
     }
 
     fun dismissMoreAboutDvsScreen() = viewModelScope.launch {
-        sharingViewModel.analyticsLogger.buttonEvent("Close")
+        analyticsLogger.buttonEvent("Close")
         showMoreAboutDvs.update { false }
     }
 }
