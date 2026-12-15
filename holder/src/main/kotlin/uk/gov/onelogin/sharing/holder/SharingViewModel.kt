@@ -1,0 +1,27 @@
+package uk.gov.onelogin.sharing.holder
+
+import androidx.lifecycle.ViewModel
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
+import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
+
+/**
+ * Shared [ViewModel] for the whole share credential journey.
+ *
+ * Owns the dependencies of the holder journey; every screen level ViewModel reaches them through
+ * this class rather than being given them directly.
+ *
+ * @param orchestrator Drives the holder session.
+ * @param analyticsLogger Logs analytics events.
+ * @param resolvePrerequisiteAction Resolves missing prerequisites, for example by launching
+ * permission requests.
+ * @param retryPrerequisitesNavigator Emits navigation events after prerequisites are rechecked.
+ */
+class SharingViewModel(
+    val orchestrator: Orchestrator.Holder,
+    val analyticsLogger: AnalyticsLogger,
+    val resolvePrerequisiteAction: ResolvePrerequisiteAction<HolderSessionState>,
+    val retryPrerequisitesNavigator: RetryPrerequisitesNavigator<HolderSessionState>
+) : ViewModel()
