@@ -11,11 +11,8 @@ import uk.gov.logging.api.v3dot1.model.RequiredParameters
 import uk.gov.logging.api.v3dot1.model.TrackEvent.Button
 import uk.gov.logging.api.v3dot1.model.ViewEvent.Error
 import uk.gov.logging.api.v3dot1.model.ViewEvent.Screen
-import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.MODAL_SCREEN_CLASS
-import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.SCREEN_CLASS_KEY
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.errorScreenEvent
-import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.modalScreenEvent
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.screenEvent
 import uk.gov.onelogin.sharing.analytics.RequiredParameterConstants.walletSharingRequiredParameters
 
@@ -182,22 +179,6 @@ class AnalyticsLoggerHelperTest {
         assertThat(
             analytics,
             contains(expectedScreenEvent)
-        )
-    }
-
-    @Test
-    fun `Modal screen events set the screen class to modal`() {
-        analytics.modalScreenEvent(title = text, id = id)
-
-        assertThat(
-            analytics,
-            contains(
-                expectedScreenEvent.let { event ->
-                    event.copy(
-                        parameters = event.parameters + (SCREEN_CLASS_KEY to MODAL_SCREEN_CLASS)
-                    )
-                }
-            )
         )
     }
 }
