@@ -7,7 +7,6 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlin.reflect.KClass
-import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.core.VerifierUiScope
 
 /**
@@ -17,10 +16,6 @@ import uk.gov.onelogin.sharing.core.VerifierUiScope
  * injection. it provides mapping for standard ViewModels and assisted-factory ViewModels.
  *
  */
-@ContributesBinding(
-    HolderUiScope::class,
-    binding = binding<MetroViewModelFactory>()
-)
 @ContributesBinding(
     VerifierUiScope::class,
     binding = binding<MetroViewModelFactory>()

@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import uk.gov.android.ui.theme.m3.GdsTheme
 import uk.gov.logging.api.analytics.extensions.getEnglishString
@@ -25,8 +24,8 @@ import uk.gov.onelogin.sharing.holder.error.createErrorBodyText
 @Composable
 internal fun GenericHolderErrorScreen(
     modifier: Modifier = Modifier,
-    viewModel: GenericHolderErrorViewModel = metroViewModel(),
-    errorTemplateViewModel: ErrorScreenTemplateViewModel = metroViewModel()
+    viewModel: GenericHolderErrorViewModel,
+    errorTemplateViewModel: ErrorScreenTemplateViewModel
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

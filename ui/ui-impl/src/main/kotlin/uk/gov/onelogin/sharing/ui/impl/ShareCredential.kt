@@ -14,7 +14,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,8 +30,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import dev.zacsweers.metro.createGraphFactory
-import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
-import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +40,7 @@ import kotlinx.coroutines.withContext
 import uk.gov.android.ui.theme.m3.GdsLocalColorScheme
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.R as coreR
+import uk.gov.onelogin.sharing.holder.HolderDependencies
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
 import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
@@ -84,7 +82,12 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
         holderSessionState = orchestrator.holderSessionState,
         modifier = modifier,
         navController = navController,
-        viewModelFactory = uiGraph.metroViewModelFactory
+        dependencies = HolderDependencies(
+            analyticsLogger = uiGraph.appGraph().analyticsLogger(),
+            orchestrator = orchestrator,
+            resolvePrerequisiteAction = uiGraph.resolvePrerequisiteAction(),
+            retryPrerequisitesNavigator = uiGraph.retryPrerequisitesNavigator()
+        )
     )
 }
 
@@ -99,7 +102,7 @@ internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
     orchestrator: Orchestrator.Holder,
     holderSessionState: StateFlow<HolderSessionState>,
-    viewModelFactory: MetroViewModelFactory,
+    dependencies: HolderDependencies,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -148,36 +151,32 @@ internal fun ShareCredential(
         }
     }
 
-    CompositionLocalProvider(
-        LocalMetroViewModelFactory provides viewModelFactory
+    Surface(
+        modifier = modifier
+            .onSizeChanged { contentHeight = it.height }
+            .graphicsLayer { translationY = dismissOffset.value }
     ) {
-        Surface(
-            modifier = modifier
-                .onSizeChanged { contentHeight = it.height }
-                .graphicsLayer { translationY = dismissOffset.value }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-            ) {
-                if (state.userCanCancel()) {
-                    CloseButtonAppBar(
-                        showClose = !state.hideCloseButton(),
-                        onCancel = {
-                            scope.launch { logCloseButtonEvent(analyticsLogger) }
-                            onCancel()
-                        }
-                    )
-                }
+            if (state.userCanCancel()) {
+                CloseButtonAppBar(
+                    showClose = !state.hideCloseButton(),
+                    onCancel = {
+                        scope.launch { logCloseButtonEvent(analyticsLogger) }
+                        onCancel()
+                    }
+                )
+            }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = HolderRoutes,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    configureHolderRoutes()
-                }
+            NavHost(
+                navController = navController,
+                startDestination = HolderRoutes,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                configureHolderRoutes(dependencies)
             }
         }
     }

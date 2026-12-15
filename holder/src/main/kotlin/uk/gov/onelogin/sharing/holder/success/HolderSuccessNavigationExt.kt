@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
@@ -17,7 +19,9 @@ object HolderSuccessNavigationExt {
         options: NavOptionsBuilder.() -> Unit = {}
     ) = navigate(HolderSuccessRoute(immediatelyReset), options)
 
-    internal fun NavGraphBuilder.configureHolderSuccessScreen() {
+    internal fun NavGraphBuilder.configureHolderSuccessScreen(
+        viewModelFactory: ViewModelProvider.Factory
+    ) {
         composable<HolderSuccessRoute> { backStackEntry ->
             val route: HolderSuccessRoute = backStackEntry.toRoute()
             val backPressDispatcher = LocalOnBackPressedDispatcherOwner.current
@@ -25,6 +29,7 @@ object HolderSuccessNavigationExt {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp),
+                viewModel = viewModel(factory = viewModelFactory),
                 immediatelyReset = route.immediatelyReset,
                 onExitJourney = {
                     backPressDispatcher

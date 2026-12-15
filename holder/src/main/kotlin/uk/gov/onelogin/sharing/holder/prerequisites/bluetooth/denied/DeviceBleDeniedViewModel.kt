@@ -3,10 +3,6 @@ package uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied
 import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -21,16 +17,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
-import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedAnalytics.deviceBleDeniedScreen
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
 
-@Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
-@ViewModelKey
 class DeviceBleDeniedViewModel(
     private val analyticsLogger: AnalyticsLogger,
     private val orchestrator: Orchestrator.Holder,

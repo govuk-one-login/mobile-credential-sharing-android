@@ -3,10 +3,6 @@ package uk.gov.onelogin.sharing.holder.getreadytoshare
 import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
-import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.allowBluetoothButton
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.findOutHowSharingWorksButton
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.getReadyToShareScreen
@@ -36,9 +31,6 @@ import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 
-@Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
-@ViewModelKey
 class GetReadyToShareViewModel(
     navigator: RetryPrerequisitesNavigator<HolderSessionState>,
     private val analyticsLogger: AnalyticsLogger,

@@ -1,5 +1,7 @@
 package uk.gov.onelogin.sharing.holder.loading
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
@@ -12,9 +14,14 @@ object LoadingNavigationExt {
         options: NavOptionsBuilder.() -> Unit = {}
     ) = navigate(LoadingRoute(type), options)
 
-    internal fun NavGraphBuilder.configureLoadingScreen() {
+    internal fun NavGraphBuilder.configureLoadingScreen(
+        viewModelFactory: ViewModelProvider.Factory
+    ) {
         composable<LoadingRoute> { backStackEntry ->
-            LoadingScreen(type = backStackEntry.toRoute<LoadingRoute>().type)
+            LoadingScreen(
+                type = backStackEntry.toRoute<LoadingRoute>().type,
+                viewModel = viewModel(factory = viewModelFactory)
+            )
         }
     }
 }

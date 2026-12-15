@@ -4,19 +4,21 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Includes
 import dev.zacsweers.metro.Provides
-import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import java.security.cert.X509Certificate
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.orchestration.CredentialProvider
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 
 /**
  * Dependency graph for the Holder UI.
  *
- * This graph is scoped to [HolderUiScope] and extends [ViewModelGraph] to provide support
- * for Metro-powered ViewModels. It depends on the [CredentialSharingAppGraph] for
- * core application dependencies.
+ * This graph is scoped to [HolderUiScope]. It depends on the [CredentialSharingAppGraph] for
+ * core application dependencies, and exposes the dependencies needed to build the holder
+ * ViewModels via their factories.
  *
  * The [Orchestrator.Holder] is constructed by this graph via constructor injection, so its
  * lifetime is bound to the Holder UI rather than the application.
@@ -25,7 +27,7 @@ import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
     scope = HolderUiScope::class,
     additionalScopes = [AppScope::class]
 )
-interface HolderUiGraph : ViewModelGraph {
+interface HolderUiGraph {
 
     /**
      * Factory for creating instances of [HolderUiGraph].
@@ -50,4 +52,8 @@ interface HolderUiGraph : ViewModelGraph {
     fun appGraph(): CredentialSharingAppGraph
 
     fun holderOrchestrator(): Orchestrator.Holder
+
+    fun resolvePrerequisiteAction(): ResolvePrerequisiteAction<HolderSessionState>
+
+    fun retryPrerequisitesNavigator(): RetryPrerequisitesNavigator<HolderSessionState>
 }

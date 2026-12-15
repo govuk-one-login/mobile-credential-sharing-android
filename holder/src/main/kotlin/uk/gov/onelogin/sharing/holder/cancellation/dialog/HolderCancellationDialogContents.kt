@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.collections.immutable.persistentListOf
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
 import uk.gov.android.ui.componentsv2.dialogue.DialogueButtonParameters
@@ -28,7 +27,7 @@ import uk.gov.onelogin.sharing.holder.R
 @Composable
 internal fun HolderCancellationDialogContents(
     modifier: Modifier = Modifier,
-    viewModel: HolderCancellationDialogViewModel = metroViewModel(),
+    viewModel: HolderCancellationDialogViewModel,
     onDismiss: () -> Unit = {}
 ) {
     val context = LocalContext.current

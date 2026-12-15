@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,9 +16,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.annotation.UiThreadTest
 import com.google.testing.junit.testparameterinjector.TestParameters
-import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
-import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
-import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -35,7 +31,7 @@ class HolderRoutesTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val viewModelFactory: MetroViewModelFactory = mockk(relaxed = true)
+    private val dependencies = stubHolderDependencies()
 
     private lateinit var controller: TestNavHostController
     private lateinit var context: Context
@@ -53,7 +49,7 @@ class HolderRoutesTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory) {
+                Render {
                     controller.navigate(route)
                 }
             }
@@ -71,23 +67,19 @@ class HolderRoutesTest {
     }
 
     @Composable
-    private fun Render(viewModelFactory: MetroViewModelFactory, onClick: () -> Unit) {
-        CompositionLocalProvider(
-            LocalMetroViewModelFactory provides viewModelFactory
+    private fun Render(onClick: () -> Unit) {
+        NavHost(
+            navController = controller,
+            startDestination = "unit test"
         ) {
-            NavHost(
-                navController = controller,
-                startDestination = "unit test"
-            ) {
-                composable("unit test") {
-                    Button(
-                        onClick = onClick
-                    ) {
-                        Text("Navigate")
-                    }
+            composable("unit test") {
+                Button(
+                    onClick = onClick
+                ) {
+                    Text("Navigate")
                 }
-                configureHolderRoutes()
             }
+            configureHolderRoutes(dependencies)
         }
     }
 }

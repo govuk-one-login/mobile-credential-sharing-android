@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import uk.gov.android.ui.componentsv2.progress.GdsProgressIndicator
 import uk.gov.android.ui.componentsv2.progress.GdsProgressIndicatorDefaults
 import uk.gov.android.ui.componentsv2.progress.GdsProgressIndicatorState
@@ -25,7 +24,7 @@ import uk.gov.onelogin.sharing.core.presentation.preview.PreviewContent
 @Composable
 internal fun LoadingScreen(
     type: LoadingScreenType,
-    viewModel: LoadingViewModel = metroViewModel()
+    viewModel: LoadingViewModel
 ) {
     val context = LocalContext.current
     val titleRes = type.labelRes

@@ -21,7 +21,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
 import uk.gov.android.ui.patterns.leftalignedscreen.v3.LeftAlignedScreen
@@ -38,7 +37,7 @@ import uk.gov.onelogin.sharing.prerequisites.api.contracts.PrerequisiteActionCon
 @Composable
 internal fun GetReadyToShareScreen(
     modifier: Modifier = Modifier,
-    viewModel: GetReadyToShareViewModel = metroViewModel(),
+    viewModel: GetReadyToShareViewModel,
     launcher: ActivityResultLauncher<PrerequisiteAction> = rememberLauncherForActivityResult(
         PrerequisiteActionContract
     ) {

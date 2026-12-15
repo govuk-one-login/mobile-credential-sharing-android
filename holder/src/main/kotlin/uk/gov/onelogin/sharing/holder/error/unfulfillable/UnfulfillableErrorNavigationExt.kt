@@ -1,5 +1,7 @@
 package uk.gov.onelogin.sharing.holder.error.unfulfillable
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
@@ -15,9 +17,14 @@ object UnfulfillableErrorNavigationExt {
         }
     ) = navigate(UnfulfillableErrorRoute, options)
 
-    fun NavGraphBuilder.configureUnfulfillableErrorRoute() {
+    fun NavGraphBuilder.configureUnfulfillableErrorRoute(
+        viewModelFactory: ViewModelProvider.Factory
+    ) {
         composable<UnfulfillableErrorRoute> {
-            UnfulfillableErrorScreen()
+            UnfulfillableErrorScreen(
+                viewModel = viewModel(factory = viewModelFactory),
+                errorTemplateViewModel = viewModel(factory = viewModelFactory)
+            )
         }
     }
 }

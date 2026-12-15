@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import uk.gov.onelogin.sharing.core.performance.JankStatsHelper.putScreenState
 import uk.gov.onelogin.sharing.core.performance.JankStatsHelper.rememberMetricsStateHolder
@@ -26,7 +25,7 @@ import uk.gov.onelogin.sharing.holder.R
 @Composable
 internal fun HolderSuccessScreen(
     modifier: Modifier = Modifier,
-    viewModel: HolderSuccessViewModel = metroViewModel(),
+    viewModel: HolderSuccessViewModel,
     immediatelyReset: Boolean = false,
     onExitJourney: () -> Unit = {}
 ) {

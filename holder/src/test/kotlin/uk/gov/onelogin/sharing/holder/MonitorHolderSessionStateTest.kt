@@ -2,7 +2,6 @@ package uk.gov.onelogin.sharing.holder
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.compose.ComposeNavigator
@@ -11,9 +10,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.annotation.UiThreadTest
 import com.google.testing.junit.testparameterinjector.TestParameters
-import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
-import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +28,7 @@ class MonitorHolderSessionStateTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val viewModelFactory: MetroViewModelFactory = mockk(relaxed = true)
+    private val dependencies = stubHolderDependencies()
 
     private lateinit var controller: TestNavHostController
     private lateinit var context: Context
@@ -52,7 +48,7 @@ class MonitorHolderSessionStateTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory)
+                Render()
             }
 
             convertSessionStateToNavigation(
@@ -78,7 +74,7 @@ class MonitorHolderSessionStateTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory)
+                Render()
             }
 
             val startRoute = controller.currentBackStackEntry?.destination?.route
@@ -104,7 +100,7 @@ class MonitorHolderSessionStateTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory)
+                Render()
             }
 
             // Arrive on the QR screen (as during an active presentation / grace window).
@@ -146,7 +142,7 @@ class MonitorHolderSessionStateTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory)
+                Render()
             }
 
             // From the journey start (not on the QR screen), NotStarted still routes to
@@ -175,7 +171,7 @@ class MonitorHolderSessionStateTest {
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
 
-                Render(viewModelFactory)
+                Render()
             }
 
             // First arrival at the QR screen.
@@ -211,16 +207,12 @@ class MonitorHolderSessionStateTest {
     }
 
     @Composable
-    private fun Render(viewModelFactory: MetroViewModelFactory) {
-        CompositionLocalProvider(
-            LocalMetroViewModelFactory provides viewModelFactory
+    private fun Render() {
+        NavHost(
+            navController = controller,
+            startDestination = HolderRoutes
         ) {
-            NavHost(
-                navController = controller,
-                startDestination = HolderRoutes
-            ) {
-                configureHolderRoutes()
-            }
+            configureHolderRoutes(dependencies)
         }
     }
 }

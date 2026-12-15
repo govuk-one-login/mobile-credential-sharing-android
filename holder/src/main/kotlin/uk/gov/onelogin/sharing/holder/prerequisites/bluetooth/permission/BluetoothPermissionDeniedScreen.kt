@@ -23,7 +23,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
 import uk.gov.android.ui.componentsv2.button.GdsButton
 import uk.gov.android.ui.componentsv2.heading.GdsHeading
@@ -43,7 +42,7 @@ import uk.gov.onelogin.sharing.prerequisites.api.contracts.PrerequisiteActionCon
 @Composable
 internal fun BluetoothPermissionDeniedScreen(
     modifier: Modifier = Modifier,
-    viewModel: BluetoothPermissionDeniedViewModel = metroViewModel(),
+    viewModel: BluetoothPermissionDeniedViewModel,
     onCancel: () -> Unit = {},
     launcher: ActivityResultLauncher<PrerequisiteAction> = rememberLauncherForActivityResult(
         PrerequisiteActionContract

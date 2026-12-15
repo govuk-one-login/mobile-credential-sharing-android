@@ -6,6 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.navigation
 import kotlinx.serialization.Serializable
+import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.presentation.bluetooth.BtConnectionErrorRoute.Companion.configureBluetoothConnectionErrorRoute
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionNavigationExt.configureAwaitingVerifierResolutionScreen
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.configureHolderUserCancellationScreen
@@ -23,6 +24,10 @@ import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrict
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.permission.BluetoothPermissionDeniedNavigationExt.configureBluetoothPermissionDenied
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeNavigationExt.configureQrCodeScreen
 import uk.gov.onelogin.sharing.holder.success.HolderSuccessNavigationExt.configureHolderSuccessScreen
+import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
+import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 
 @Keep
 @Serializable
@@ -30,24 +35,44 @@ data object HolderRoutes {
     fun NavController.navigateToHolderJourney(options: NavOptionsBuilder.() -> Unit = {}) =
         navigate(HolderRoutes, options)
 
-    fun NavGraphBuilder.configureHolderRoutes() {
+    fun NavGraphBuilder.configureHolderRoutes(dependencies: HolderDependencies) {
+        this.configureHolderRoutes(
+            dependencies.analyticsLogger,
+            dependencies.orchestrator,
+            dependencies.resolvePrerequisiteAction,
+            dependencies.retryPrerequisitesNavigator
+        )
+    }
+
+    fun NavGraphBuilder.configureHolderRoutes(
+        analyticsLogger: AnalyticsLogger,
+        orchestrator: Orchestrator.Holder,
+        resolvePrerequisiteAction: ResolvePrerequisiteAction<HolderSessionState>,
+        retryPrerequisitesNavigator: RetryPrerequisitesNavigator<HolderSessionState>
+    ) {
+        val viewModelFactory = HolderViewModelFactory(
+            orchestrator = orchestrator,
+            analyticsLogger = analyticsLogger,
+            resolvePrerequisiteAction = resolvePrerequisiteAction,
+            retryPrerequisitesNavigator = retryPrerequisitesNavigator
+        )
         navigation<HolderRoutes>(startDestination = HolderPrerequisitesRoute) {
             configureHolderPrerequisitesScreen()
-            configureGenericHolderError()
-            configureGetReadyToShare()
-            configureTurnOnBluetooth()
-            configureQrCodeScreen()
-            configureBleRestricted()
-            configureBluetoothPermissionDenied()
-            configureDeviceBleDenied()
-            configureHolderConsentScreen()
-            configureLoadingScreen()
+            configureGenericHolderError(viewModelFactory)
+            configureGetReadyToShare(viewModelFactory)
+            configureTurnOnBluetooth(viewModelFactory)
+            configureQrCodeScreen(viewModelFactory)
+            configureBleRestricted(viewModelFactory)
+            configureBluetoothPermissionDenied(viewModelFactory)
+            configureDeviceBleDenied(viewModelFactory)
+            configureHolderConsentScreen(viewModelFactory)
+            configureLoadingScreen(viewModelFactory)
             configureBluetoothConnectionErrorRoute()
             configureAwaitingVerifierResolutionScreen()
-            configureHolderSuccessScreen()
-            configureHolderUserCancellationDialog()
-            configureHolderUserCancellationScreen()
-            configureUnfulfillableErrorRoute()
+            configureHolderSuccessScreen(viewModelFactory)
+            configureHolderUserCancellationDialog(viewModelFactory)
+            configureHolderUserCancellationScreen(viewModelFactory)
+            configureUnfulfillableErrorRoute(viewModelFactory)
         }
     }
 }

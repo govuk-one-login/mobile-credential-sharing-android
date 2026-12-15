@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import uk.gov.android.ui.theme.m3.GdsTheme
 import uk.gov.logging.api.analytics.extensions.getEnglishString
@@ -26,8 +25,8 @@ import uk.gov.onelogin.sharing.holder.error.createErrorBodyText
 @Composable
 internal fun UnfulfillableErrorScreen(
     modifier: Modifier = Modifier,
-    viewModel: UnfulfillableErrorViewModel = metroViewModel(),
-    errorTemplateViewModel: ErrorScreenTemplateViewModel = metroViewModel()
+    viewModel: UnfulfillableErrorViewModel,
+    errorTemplateViewModel: ErrorScreenTemplateViewModel
 ) {
     val navigationEvent by errorTemplateViewModel.navigationEvent.collectAsStateWithLifecycle(
         initialValue = null

@@ -20,7 +20,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.collections.immutable.persistentListOf
 import uk.gov.android.ui.patterns.leftalignedscreen.v3.LeftAlignedScreen
 import uk.gov.android.ui.patterns.leftalignedscreen.v3.LeftAlignedScreenBody
@@ -38,7 +37,7 @@ internal const val LOADING_SPINNER_TEST_TAG = "loadingSpinner"
 @Composable
 internal fun TurnOnBluetoothScreen(
     modifier: Modifier = Modifier,
-    viewModel: TurnOnBluetoothViewModel = metroViewModel(),
+    viewModel: TurnOnBluetoothViewModel,
     launcher: ActivityResultLauncher<PrerequisiteAction> = rememberLauncherForActivityResult(
         PrerequisiteActionContract
     ) { viewModel.recheckPrerequisites() }

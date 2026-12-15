@@ -10,7 +10,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.Dispatchers
 import uk.gov.logging.api.analytics.extensions.getEnglishString
 import uk.gov.onelogin.sharing.core.performance.JankStatsHelper.putScreenState
@@ -21,7 +20,7 @@ import uk.gov.onelogin.sharing.holder.qrcode.component.LandscapeQrContent
 import uk.gov.onelogin.sharing.holder.qrcode.component.PortraitQrContent
 
 @Composable
-fun QrCodeScreen(modifier: Modifier = Modifier, viewModel: QrCodeViewModel = metroViewModel()) {
+fun QrCodeScreen(modifier: Modifier = Modifier, viewModel: QrCodeViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle(
         context = Dispatchers.Default
     )
