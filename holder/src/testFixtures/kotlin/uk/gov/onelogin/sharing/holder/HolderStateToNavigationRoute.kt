@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.holder
 
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
 import com.google.testing.junit.testparameterinjector.TestParameters
@@ -27,6 +28,18 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 
+/**
+ * Returns the current route as [T], or `null` when the current destination isn't [T].
+ *
+ * Calling [toRoute] on a back stack entry for a different destination throws (e.g.
+ * `MissingFieldException` for routes with required fields), which escapes `waitUntil` instead of
+ * letting it retry while navigation is still settling.
+ */
+private inline fun <reified T : Any> TestNavHostController.currentRouteOrNull(): T? =
+    currentBackStackEntry
+        ?.takeIf { it.destination.hasRoute<T>() }
+        ?.toRoute<T>()
+
 private typealias InputParameters = Triple<
     String,
     HolderSessionState,
@@ -53,7 +66,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<HolderPrerequisitesRoute>(
                     HolderPrerequisitesRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<HolderPrerequisitesRoute>()
+                    currentRouteOrNull<HolderPrerequisitesRoute>()
                 )
             },
             Triple(
@@ -63,7 +76,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<GetReadyToShareRoute>(
                     GetReadyToShareRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<GetReadyToShareRoute>()
+                    currentRouteOrNull<GetReadyToShareRoute>()
                 )
             },
             Triple(
@@ -73,7 +86,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<TurnOnBluetoothRoute>(
                     TurnOnBluetoothRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<TurnOnBluetoothRoute>()
+                    currentRouteOrNull<TurnOnBluetoothRoute>()
                 )
             },
             Triple(
@@ -83,7 +96,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<BluetoothPermissionDeniedRoute>(
                     BluetoothPermissionDeniedRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<BluetoothPermissionDeniedRoute>()
+                    currentRouteOrNull<BluetoothPermissionDeniedRoute>()
                 )
             },
             Triple(
@@ -93,7 +106,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<DeviceBleDeniedRoute>(
                     DeviceBleDeniedRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<DeviceBleDeniedRoute>()
+                    currentRouteOrNull<DeviceBleDeniedRoute>()
                 )
             },
             Triple(
@@ -103,7 +116,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<HolderConsentRoute>(
                     HolderConsentRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<HolderConsentRoute>()
+                    currentRouteOrNull<HolderConsentRoute>()
                 )
             },
             Triple(
@@ -113,7 +126,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<QrCodeRoute>(
                     QrCodeRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<QrCodeRoute>()
+                    currentRouteOrNull<QrCodeRoute>()
                 )
             },
             Triple(
@@ -123,7 +136,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 equalTo(
                     LoadingRoute(LoadingScreenType.SharingDetails)
                 ).matches(
-                    currentBackStackEntry?.toRoute<LoadingRoute>()
+                    currentRouteOrNull<LoadingRoute>()
                 )
             },
             Triple(
@@ -133,7 +146,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 equalTo(
                     LoadingRoute(LoadingScreenType.SharingDetails)
                 ).matches(
-                    currentBackStackEntry?.toRoute<LoadingRoute>()
+                    currentRouteOrNull<LoadingRoute>()
                 )
             },
             Triple(
@@ -143,7 +156,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 equalTo(
                     LoadingRoute(LoadingScreenType.GettingDetails)
                 ).matches(
-                    currentBackStackEntry?.toRoute<LoadingRoute>()
+                    currentRouteOrNull<LoadingRoute>()
                 )
             },
             Triple(
@@ -161,7 +174,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<BtConnectionErrorRoute>(
                     BtConnectionErrorRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<BtConnectionErrorRoute>()
+                    currentRouteOrNull<BtConnectionErrorRoute>()
                 )
             },
             Triple(
@@ -171,7 +184,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<BleRestrictedRoute>(
                     BleRestrictedRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<BleRestrictedRoute>()
+                    currentRouteOrNull<BleRestrictedRoute>()
                 )
             },
             Triple(
@@ -186,7 +199,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<GenericHolderErrorRoute>(
                     GenericHolderErrorRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<GenericHolderErrorRoute>()
+                    currentRouteOrNull<GenericHolderErrorRoute>()
                 )
             },
             Triple(
@@ -198,7 +211,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<UnfulfillableErrorRoute>(
                     UnfulfillableErrorRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<UnfulfillableErrorRoute>()
+                    currentRouteOrNull<UnfulfillableErrorRoute>()
                 )
             },
             Triple(
@@ -208,7 +221,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 )
             ) {
                 equalTo(HolderSuccessRoute(immediatelyReset = true)).matches(
-                    currentBackStackEntry?.toRoute<HolderSuccessRoute>()
+                    currentRouteOrNull<HolderSuccessRoute>()
                 )
             },
             Triple(
@@ -218,7 +231,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<HolderCancellationScreenRoute>(
                     HolderCancellationScreenRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<HolderCancellationScreenRoute>()
+                    currentRouteOrNull<HolderCancellationScreenRoute>()
                 )
             },
             Triple(
@@ -230,7 +243,7 @@ class HolderStateToNavigationRoute : TestParametersValuesProvider() {
                 instanceOf<AwaitingVerifierResolutionRoute>(
                     AwaitingVerifierResolutionRoute::class.java
                 ).matches(
-                    currentBackStackEntry?.toRoute<AwaitingVerifierResolutionRoute>()
+                    currentRouteOrNull<AwaitingVerifierResolutionRoute>()
                 )
             }
         )
