@@ -64,9 +64,16 @@ import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
  */
 @Composable
 fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifier) {
-    val uiGraph = remember(component.appGraph, component.orchestrator) {
-        createGraphFactory<HolderUiGraph.Factory>()
-            .create(component.appGraph, component.orchestrator)
+    val uiGraph = remember(
+        component.appGraph,
+        component.credentialProvider,
+        component.trustedReaderCertificates
+    ) {
+        createGraphFactory<HolderUiGraph.Factory>().create(
+            component.appGraph,
+            component.credentialProvider,
+            component.trustedReaderCertificates
+        )
     }
     val navController = rememberNavController()
     val orchestrator = uiGraph.holderOrchestrator()

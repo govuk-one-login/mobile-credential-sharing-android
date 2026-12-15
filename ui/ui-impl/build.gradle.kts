@@ -38,6 +38,7 @@ dependencies {
     listOf(
         libs.metro.viewmodel.compose,
         projects.holder,
+        projects.prerequisiteGateImpl,
         projects.sdk,
         projects.ui.uiApi,
         projects.verifier
@@ -49,7 +50,6 @@ dependencies {
     ).forEach(::testFixturesApi)
 
     listOf(
-        projects.prerequisiteGateImpl,
         testFixtures(projects.analytics),
         testFixtures(projects.core),
         testFixtures(projects.orchestration),

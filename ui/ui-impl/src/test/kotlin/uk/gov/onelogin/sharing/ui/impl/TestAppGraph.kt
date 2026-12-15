@@ -9,12 +9,9 @@ import uk.gov.logging.api.v3.Logger
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.analytics.SystemAnalyticsLogger
 import uk.gov.onelogin.sharing.cryptoService.verifier.reader.auth.ReaderAuthCredentialProvider
-import uk.gov.onelogin.sharing.orchestration.CredentialProvider
-import uk.gov.onelogin.sharing.orchestration.FakeCredentialProvider
 import uk.gov.onelogin.sharing.orchestration.verificationrequest.VerifierConfig
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierConfigStub.verifierConfigStub
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
-import uk.gov.onelogin.sharing.sdk.api.presenter.PresentCredentialGraph
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 import uk.gov.onelogin.sharing.sdk.api.verifier.VerifyCredentialGraph
 import uk.gov.onelogin.sharing.verification.CredentialVerificationGraph
@@ -41,15 +38,6 @@ fun createTestAppGraph(
         analyticsLogger = analyticsLogger,
         permissionChecker = checker
     )
-
-fun createTestHolderGraph(
-    appGraph: CredentialSharingAppGraph,
-    credentialProvider: CredentialProvider = FakeCredentialProvider()
-): PresentCredentialGraph = createGraphFactory<PresentCredentialGraph.Factory>().create(
-    appGraph = appGraph,
-    credentialProvider = credentialProvider,
-    trustedReaderCertificates = listOf()
-)
 
 fun createTestVerifierGraph(
     appGraph: CredentialSharingAppGraph,

@@ -23,6 +23,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameters
 import dev.zacsweers.metro.createGraphFactory
 import io.mockk.mockk
+import java.security.cert.X509Certificate
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -35,6 +36,7 @@ import uk.gov.logging.api.v3dot1.model.TrackEvent.Button
 import uk.gov.onelogin.sharing.analytics.RequiredParameterConstants.walletSharingRequiredParameters
 import uk.gov.onelogin.sharing.analytics.StoredAnalyticsLogger
 import uk.gov.onelogin.sharing.holder.HolderStateToNavigationRoute
+import uk.gov.onelogin.sharing.orchestration.FakeCredentialProvider
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
@@ -44,7 +46,7 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
 import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
-import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
+import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
 
 @RunWith(RobolectricTestParameterInjector::class)
 class ShareCredentialTest {
@@ -62,19 +64,17 @@ class ShareCredentialTest {
         params = walletSharingRequiredParameters
     ).asLegacyEvent()
 
-    private val holderGraph by lazy {
-        createTestHolderGraph(appGraph)
-    }
-
     private lateinit var controller: TestNavHostController
 
     @Test
     @UiThreadTest
     fun `renders holder flow`() = runTest {
-        val presenter = FakeCredentialPresenter(
-            appGraph = appGraph,
-            orchestrator = holderGraph.holderOrchestrator()
-        )
+        // Not a FakeCredentialPresenter, so this exercises the real HolderUiGraph wiring.
+        val presenter = object : CredentialPresenter {
+            override val appGraph = this@ShareCredentialTest.appGraph
+            override val credentialProvider = FakeCredentialProvider()
+            override val trustedReaderCertificates = emptyList<X509Certificate>()
+        }
 
         composeTestRule.setContent {
             ShareCredential(component = presenter)
@@ -383,7 +383,7 @@ class ShareCredentialTest {
 
         composeTestRule.setContent {
             val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
-                createGraphFactory<HolderUiGraph.Factory>()
+                createGraphFactory<TestHolderUiGraph.Factory>()
                     .create(presenter.appGraph, presenter.orchestrator)
             }
             controller = TestNavHostController(LocalContext.current).apply {
@@ -420,7 +420,7 @@ class ShareCredentialTest {
 
         composeTestRule.setContent {
             val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
-                createGraphFactory<HolderUiGraph.Factory>()
+                createGraphFactory<TestHolderUiGraph.Factory>()
                     .create(presenter.appGraph, presenter.orchestrator)
             }
             controller = TestNavHostController(LocalContext.current).apply {
@@ -470,7 +470,7 @@ class ShareCredentialTest {
         composeTestRule.setContent {
             backDispatcher = LocalOnBackPressedDispatcherOwner.current
             val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
-                createGraphFactory<HolderUiGraph.Factory>()
+                createGraphFactory<TestHolderUiGraph.Factory>()
                     .create(presenter.appGraph, presenter.orchestrator)
             }
             controller = TestNavHostController(LocalContext.current).apply {
@@ -532,6 +532,25 @@ class ShareCredentialTest {
         assertEquals(true, cancelled)
     }
 
+    /**
+     * Shadows the public [ShareCredential] for [FakeCredentialPresenter] so tests can supply a
+     * fake orchestrator through [TestHolderUiGraph].
+     */
+    @Composable
+    private fun ShareCredential(component: FakeCredentialPresenter) {
+        val uiGraph = remember(component.appGraph, component.orchestrator) {
+            createGraphFactory<TestHolderUiGraph.Factory>()
+                .create(component.appGraph, component.orchestrator)
+        }
+
+        ShareCredential(
+            analyticsLogger = component.appGraph.analyticsLogger(),
+            orchestrator = component.orchestrator,
+            holderSessionState = component.orchestrator.holderSessionState,
+            viewModelFactory = uiGraph.metroViewModelFactory
+        )
+    }
+
     private fun performCloseJourneyViaButton(presenter: FakeCredentialPresenter) {
         composeTestRule.run {
             setContent { SetupExtendedShareCredential(presenter) }
@@ -544,7 +563,7 @@ class ShareCredentialTest {
     @Composable
     private fun SetupExtendedShareCredential(presenter: FakeCredentialPresenter) {
         val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
-            createGraphFactory<HolderUiGraph.Factory>()
+            createGraphFactory<TestHolderUiGraph.Factory>()
                 .create(presenter.appGraph, presenter.orchestrator)
         }
         val context = LocalContext.current

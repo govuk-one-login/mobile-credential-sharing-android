@@ -9,7 +9,6 @@ import uk.gov.onelogin.sharing.analytics.SystemAnalyticsLogger
 import uk.gov.onelogin.sharing.orchestration.CredentialProvider
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
-import uk.gov.onelogin.sharing.sdk.api.presenter.PresentCredentialGraph
 import uk.gov.onelogin.sharing.sdk.api.presenter.PresentCredentialSdk
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingSdk
@@ -47,10 +46,7 @@ class CredentialSharingSdkImpl @JvmOverloads constructor(
         )
     )
     override val presentCredentialSdk: PresentCredentialSdk =
-        PresentCredentialSdkImpl(
-            appGraph = appGraph,
-            presenterGraphFactory = createGraphFactory<PresentCredentialGraph.Factory>()
-        )
+        PresentCredentialSdkImpl(appGraph = appGraph)
 
     override fun createCredentialPresenter(
         credentialProvider: CredentialProvider,
@@ -60,14 +56,9 @@ class CredentialSharingSdkImpl @JvmOverloads constructor(
             throw CoseVerificationFailure.UntrustedCertificate()
         }
 
-        val presenterGraphFactory = createGraphFactory<PresentCredentialGraph.Factory>()
-        val orchestrator = presenterGraphFactory
-            .create(appGraph, credentialProvider, trustedReaderCertificates)
-            .holderOrchestrator()
-
         return CredentialPresenterImpl(
             credentialProvider = credentialProvider,
-            orchestrator = orchestrator,
+            trustedReaderCertificates = trustedReaderCertificates,
             appGraph = appGraph
         )
     }
