@@ -128,6 +128,10 @@ enum class DeferredStringsXmlData(
         defersTo = R.string.details_shared,
         resourceId = R.string.holder_details_shared_title
     ),
+    DETAILS_SHARED_SUCCESS_ICON(
+        defersTo = R.string.success,
+        resourceId = R.string.holder_details_shared_success_icon
+    ),
     BLUETOOTH_CONNECTION_WILL_NOW_END(
         defersTo = R.string.bluetooth_connection_will_now_end,
         resourceId = R.string.holder_details_shared_body_2

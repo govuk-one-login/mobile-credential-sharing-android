@@ -130,6 +130,23 @@ class DetailsSharedScreenTest {
             )
         }
 
+    @Test
+    fun `Success icon is announced as Success`() = runTest(dispatcherRule.testDispatcher) {
+        composeTestRule.run {
+            setContent { Render() }
+            assertSuccessIconHasContentDescription("Success")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "cy")
+    fun `Success icon is announced as Llwyddiant`() = runTest(dispatcherRule.testDispatcher) {
+        composeTestRule.run {
+            setContent { Render() }
+            assertSuccessIconHasContentDescription("Llwyddiant")
+        }
+    }
+
     @Composable
     private fun Render() {
         DetailsSharedScreen(

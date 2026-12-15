@@ -3,8 +3,10 @@ package uk.gov.onelogin.sharing.holder.detailsshared
 import android.content.Context
 import android.content.res.Resources
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -49,6 +51,9 @@ class DetailsSharedScreenRule(
 
     // assertions
     fun assertSuccessIconIsDisplayed() = onSuccessIcon().assertIsDisplayed()
+
+    fun assertSuccessIconHasContentDescription(description: String) =
+        onSuccessIcon().assert(hasContentDescription(description))
 
     fun assertTitleIsDisplayed() = onTitle().assertIsDisplayed()
 

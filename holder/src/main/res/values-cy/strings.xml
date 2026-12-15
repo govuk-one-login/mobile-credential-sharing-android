@@ -17,6 +17,7 @@
     <string name="dvs_is_trusted_to_receive_and_store_details">Mae llywodraeth y DU yn ymddiried yn %1$s i dderbyn a storio eich manylion yn ddiogel.</string>
     <string name="dvs_s_privacy_notice">Hysbysiad preifatrwydd %1$s</string>
     <string name="details_shared">Manylion wedi’u rhannu</string>
+    <string name="success">Llwyddiant</string>
     <string name="find_out_how_sharing_works">Darganfyddwch sut mae rhannu yn gweithio</string>
     <string name="get_ready_to_share">Paratoi i rannu</string>
     <string name="go_back_to_documents">Ewch yn ôl i dogfennau</string>

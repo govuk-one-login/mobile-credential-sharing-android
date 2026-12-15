@@ -30,6 +30,13 @@ enum class TranslatableStringsData(
             "cy" to "Manylion wedi’u rhannu"
         )
     ),
+    SUCCESS(
+        resourceId = R.string.success,
+        translations = mapOf(
+            "en" to "Success",
+            "cy" to "Llwyddiant"
+        )
+    ),
     DETAILS_REQUESTED_NOT_AVAILABLE(
         resourceId = R.string.details_requested_not_available,
         translations = mapOf(

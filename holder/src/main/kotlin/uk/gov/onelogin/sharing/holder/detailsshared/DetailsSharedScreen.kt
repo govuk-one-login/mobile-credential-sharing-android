@@ -136,7 +136,9 @@ internal fun DetailsSharedContent(
             ) {
                 GdsIcon(
                     image = ImageVector.vectorResource(R.drawable.check_circle),
-                    contentDescription = "Success",
+                    contentDescription = stringResource(
+                        R.string.holder_details_shared_success_icon
+                    ),
                     modifier = Modifier
                         .size(75.dp)
                         .testTag(SUCCESS_ICON_TEST_TAG),
