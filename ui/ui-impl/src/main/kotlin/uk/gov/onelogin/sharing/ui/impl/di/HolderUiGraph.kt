@@ -6,19 +6,17 @@ import dev.zacsweers.metro.Includes
 import dev.zacsweers.metro.Provides
 import java.security.cert.X509Certificate
 import uk.gov.onelogin.sharing.core.HolderUiScope
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.orchestration.CredentialProvider
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
-import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
-import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
 
 /**
  * Dependency graph for the Holder UI.
  *
  * This graph is scoped to [HolderUiScope]. It depends on the [CredentialSharingAppGraph] for
- * core application dependencies, and exposes the dependencies needed to build the holder
- * ViewModels via their factories.
+ * core application dependencies, and builds the [SharingViewModel] that is handed to
+ * [SharingGraph] for the holder screen ViewModels.
  *
  * The [Orchestrator.Holder] is constructed by this graph via constructor injection, so its
  * lifetime is bound to the Holder UI rather than the application.
@@ -53,7 +51,5 @@ interface HolderUiGraph {
 
     fun holderOrchestrator(): Orchestrator.Holder
 
-    fun resolvePrerequisiteAction(): ResolvePrerequisiteAction<HolderSessionState>
-
-    fun retryPrerequisitesNavigator(): RetryPrerequisitesNavigator<HolderSessionState>
+    fun sharingViewModel(): SharingViewModel
 }

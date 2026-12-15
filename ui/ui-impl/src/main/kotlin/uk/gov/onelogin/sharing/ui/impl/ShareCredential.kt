@@ -14,6 +14,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import dev.zacsweers.metro.createGraphFactory
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,13 +46,13 @@ import uk.gov.onelogin.sharing.core.R as coreR
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
 import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
-import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.ShareCredentialAnalytics.closeButton
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
+import uk.gov.onelogin.sharing.ui.impl.di.SharingGraph
 
 /**
  * Composable entry point for the Holder role (credential sharing).
@@ -73,16 +76,11 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
             component.trustedReaderCertificates
         )
     }
+    val sharingGraph = remember(uiGraph) {
+        createGraphFactory<SharingGraph.Factory>().create(uiGraph.sharingViewModel())
+    }
     val navController = rememberNavController()
     val orchestrator = uiGraph.holderOrchestrator()
-    val sharingViewModel = remember(uiGraph) {
-        SharingViewModel(
-            orchestrator = orchestrator,
-            analyticsLogger = uiGraph.appGraph().analyticsLogger(),
-            resolvePrerequisiteAction = uiGraph.resolvePrerequisiteAction(),
-            retryPrerequisitesNavigator = uiGraph.retryPrerequisitesNavigator()
-        )
-    }
 
     ShareCredential(
         analyticsLogger = uiGraph.appGraph().analyticsLogger(),
@@ -90,7 +88,7 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
         holderSessionState = orchestrator.holderSessionState,
         modifier = modifier,
         navController = navController,
-        sharingViewModel = sharingViewModel
+        viewModelFactory = sharingGraph.metroViewModelFactory
     )
 }
 
@@ -105,7 +103,7 @@ internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
     orchestrator: Orchestrator.Holder,
     holderSessionState: StateFlow<HolderSessionState>,
-    sharingViewModel: SharingViewModel,
+    viewModelFactory: MetroViewModelFactory,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -154,32 +152,34 @@ internal fun ShareCredential(
         }
     }
 
-    Surface(
-        modifier = modifier
-            .onSizeChanged { contentHeight = it.height }
-            .graphicsLayer { translationY = dismissOffset.value }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
+    CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
+        Surface(
+            modifier = modifier
+                .onSizeChanged { contentHeight = it.height }
+                .graphicsLayer { translationY = dismissOffset.value }
         ) {
-            if (state.userCanCancel()) {
-                CloseButtonAppBar(
-                    showClose = !state.hideCloseButton(),
-                    onCancel = {
-                        scope.launch { logCloseButtonEvent(analyticsLogger) }
-                        onCancel()
-                    }
-                )
-            }
-
-            NavHost(
-                navController = navController,
-                startDestination = HolderRoutes,
-                modifier = Modifier.fillMaxSize()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
             ) {
-                configureHolderRoutes(sharingViewModel)
+                if (state.userCanCancel()) {
+                    CloseButtonAppBar(
+                        showClose = !state.hideCloseButton(),
+                        onCancel = {
+                            scope.launch { logCloseButtonEvent(analyticsLogger) }
+                            onCancel()
+                        }
+                    )
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = HolderRoutes,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    configureHolderRoutes()
+                }
             }
         }
     }

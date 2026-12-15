@@ -1,7 +1,10 @@
 package uk.gov.onelogin.sharing.holder
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
+import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
@@ -19,6 +22,8 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavi
  * permission requests.
  * @param retryPrerequisitesNavigator Emits navigation events after prerequisites are rechecked.
  */
+@Inject
+@SingleIn(HolderUiScope::class)
 class SharingViewModel(
     val orchestrator: Orchestrator.Holder,
     val analyticsLogger: AnalyticsLogger,

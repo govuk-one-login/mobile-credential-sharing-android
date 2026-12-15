@@ -4,12 +4,11 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import uk.gov.android.ui.theme.spacingDouble
 
 data object HolderCancellationScreenNavigationExt {
@@ -17,16 +16,14 @@ data object HolderCancellationScreenNavigationExt {
         options: NavOptionsBuilder.() -> Unit = {}
     ) = navigate(HolderCancellationScreenRoute, options)
 
-    internal fun NavGraphBuilder.configureHolderUserCancellationScreen(
-        viewModelFactory: ViewModelProvider.Factory
-    ) {
+    internal fun NavGraphBuilder.configureHolderUserCancellationScreen() {
         composable<HolderCancellationScreenRoute> {
             val backPressDispatcher = LocalOnBackPressedDispatcherOwner.current
             HolderCancellationScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(spacingDouble),
-                viewModel = viewModel(factory = viewModelFactory),
+                viewModel = metroViewModel(),
                 onCancelJourney = {
                     backPressDispatcher
                         ?.onBackPressedDispatcher

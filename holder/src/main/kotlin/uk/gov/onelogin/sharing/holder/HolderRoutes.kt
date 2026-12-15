@@ -30,25 +30,24 @@ data object HolderRoutes {
     fun NavController.navigateToHolderJourney(options: NavOptionsBuilder.() -> Unit = {}) =
         navigate(HolderRoutes, options)
 
-    fun NavGraphBuilder.configureHolderRoutes(sharingViewModel: SharingViewModel) {
-        val viewModelFactory = HolderViewModelFactory(sharingViewModel)
+    fun NavGraphBuilder.configureHolderRoutes() {
         navigation<HolderRoutes>(startDestination = HolderPrerequisitesRoute) {
             configureHolderPrerequisitesScreen()
-            configureGenericHolderError(viewModelFactory)
-            configureGetReadyToShare(viewModelFactory)
-            configureTurnOnBluetooth(viewModelFactory)
-            configureQrCodeScreen(viewModelFactory)
-            configureBleRestricted(viewModelFactory)
-            configureBluetoothPermissionDenied(viewModelFactory)
-            configureDeviceBleDenied(viewModelFactory)
-            configureHolderConsentScreen(viewModelFactory)
-            configureLoadingScreen(viewModelFactory)
+            configureGenericHolderError()
+            configureGetReadyToShare()
+            configureTurnOnBluetooth()
+            configureQrCodeScreen()
+            configureBleRestricted()
+            configureBluetoothPermissionDenied()
+            configureDeviceBleDenied()
+            configureHolderConsentScreen()
+            configureLoadingScreen()
             configureBluetoothConnectionErrorRoute()
             configureAwaitingVerifierResolutionScreen()
-            configureHolderSuccessScreen(viewModelFactory)
-            configureHolderUserCancellationDialog(viewModelFactory)
-            configureHolderUserCancellationScreen(viewModelFactory)
-            configureUnfulfillableErrorRoute(viewModelFactory)
+            configureHolderSuccessScreen()
+            configureHolderUserCancellationDialog()
+            configureHolderUserCancellationScreen()
+            configureUnfulfillableErrorRoute()
         }
     }
 }
