@@ -84,6 +84,6 @@ class CredentialSharingSdkImplTest {
         assertTrue(presenter is CredentialPresenterImpl)
         val impl = presenter as CredentialPresenterImpl
         assertSame(sdk.appGraph, impl.appGraph)
-        assertNotNull(impl.orchestrator)
+        assertSame(trustedCerts, impl.trustedReaderCertificates)
     }
 }

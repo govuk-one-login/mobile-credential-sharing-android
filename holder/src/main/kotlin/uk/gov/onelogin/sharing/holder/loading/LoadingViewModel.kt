@@ -9,19 +9,19 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
-import uk.gov.onelogin.sharing.core.HolderUiScope
+import uk.gov.onelogin.sharing.core.SharingScope
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 @Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
+@ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class LoadingViewModel(
-    private val analyticsLogger: AnalyticsLogger,
+    private val sharingViewModel: SharingViewModel,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     fun logScreenView(type: LoadingScreenType, screenName: String) =
         viewModelScope.launch(dispatcher) {
-            LoadingAnalytics.logScreenView(analyticsLogger, type, screenName)
+            LoadingAnalytics.logScreenView(sharingViewModel.analyticsLogger, type, screenName)
         }
 }

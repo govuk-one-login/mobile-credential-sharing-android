@@ -9,19 +9,19 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import uk.gov.onelogin.sharing.core.HolderUiScope
+import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.core.Resettable
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 @Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
+@ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class HolderSuccessViewModel(
-    val orchestrator: Orchestrator.Holder,
+    private val sharingViewModel: SharingViewModel,
     val dispatcher: CoroutineContext = Dispatchers.IO
 ) : ViewModel(),
     Resettable {
     override fun reset() {
-        viewModelScope.launch { orchestrator.reset() }
+        viewModelScope.launch { sharingViewModel.orchestrator.reset() }
     }
 }

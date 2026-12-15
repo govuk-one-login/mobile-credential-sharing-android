@@ -9,28 +9,26 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
-import uk.gov.onelogin.sharing.core.HolderUiScope
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.core.SharingScope
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 @Inject
+@ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
 class ErrorScreenTemplateViewModel(
-    private val analyticsLogger: AnalyticsLogger,
-    private val orchestrator: Orchestrator.Holder
+    private val sharingViewModel: SharingViewModel
 ) : ViewModel() {
 
     private val _navigationEvent = MutableSharedFlow<NavigationEvent?>()
     val navigationEvent: SharedFlow<NavigationEvent?> = _navigationEvent
 
     fun exit() = viewModelScope.launch {
-        orchestrator.reset()
+        sharingViewModel.orchestrator.reset()
         _navigationEvent.emit(NavigationEvent.ExitJourney)
     }
 
     fun sendButtonEvent(name: String) = viewModelScope.launch {
-        analyticsLogger.buttonEvent(name)
+        sharingViewModel.analyticsLogger.buttonEvent(name)
     }
 }

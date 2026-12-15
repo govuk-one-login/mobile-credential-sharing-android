@@ -1,8 +1,8 @@
 package uk.gov.onelogin.sharing.orchestration
 
 import androidx.annotation.Keep
-import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.security.cert.X509Certificate
@@ -26,6 +26,7 @@ import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetooth
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransport
 import uk.gov.onelogin.sharing.bluetooth.internal.core.SessionEndStates
+import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.core.di.ApplicationScope
 import uk.gov.onelogin.sharing.core.engagement.EngagementTimingPolicy
 import uk.gov.onelogin.sharing.core.logger.LoggerException
@@ -81,8 +82,9 @@ import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationResult
 
 @Keep
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
-@SingleIn(AppScope::class)
-@ContributesBinding(scope = AppScope::class, binding = binding<Orchestrator.Holder>())
+@Inject
+@SingleIn(HolderUiScope::class)
+@ContributesBinding(scope = HolderUiScope::class, binding = binding<Orchestrator.Holder>())
 class HolderOrchestrator(
     private val logger: Logger,
     private val sessionFactory: SessionFactory<HolderSession>,

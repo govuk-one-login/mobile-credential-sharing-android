@@ -46,12 +46,14 @@ import uk.gov.onelogin.sharing.core.R as coreR
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
 import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.ShareCredentialAnalytics.closeButton
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
+import uk.gov.onelogin.sharing.ui.impl.di.SharingGraph
 
 /**
  * Composable entry point for the Holder role (credential sharing).
@@ -64,20 +66,29 @@ import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
  */
 @Composable
 fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifier) {
-    val uiGraph = remember(component.appGraph, component.orchestrator) {
-        createGraphFactory<HolderUiGraph.Factory>()
-            .create(component.appGraph, component.orchestrator)
+    val uiGraph = remember(
+        component.appGraph,
+        component.credentialProvider,
+        component.trustedReaderCertificates
+    ) {
+        createGraphFactory<HolderUiGraph.Factory>().create(
+            component.appGraph,
+            component.credentialProvider,
+            component.trustedReaderCertificates
+        )
+    }
+    val sharingGraph = remember(uiGraph) {
+        createGraphFactory<SharingGraph.Factory>().create(uiGraph.sharingViewModel())
     }
     val navController = rememberNavController()
-    val orchestrator = uiGraph.holderOrchestrator()
+    val sharingViewModel = uiGraph.sharingViewModel()
 
     ShareCredential(
         analyticsLogger = uiGraph.appGraph().analyticsLogger(),
-        orchestrator = orchestrator,
-        holderSessionState = orchestrator.holderSessionState,
-        modifier = modifier,
         navController = navController,
-        viewModelFactory = uiGraph.metroViewModelFactory
+        modifier = modifier,
+        sharingViewModel = sharingViewModel,
+        viewModelFactory = sharingGraph.metroViewModelFactory
     )
 }
 
@@ -90,8 +101,7 @@ private fun logCloseButtonEvent(analyticsLogger: AnalyticsLogger) {
 @Suppress("LongMethod")
 internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
-    orchestrator: Orchestrator.Holder,
-    holderSessionState: StateFlow<HolderSessionState>,
+    sharingViewModel: SharingViewModel,
     viewModelFactory: MetroViewModelFactory,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -99,7 +109,7 @@ internal fun ShareCredential(
     uiDispatcher: CoroutineContext = Dispatchers.Main
 ) {
     val scope = rememberCoroutineScope { defaultDispatcher }
-    val state: HolderSessionState by holderSessionState.collectAsStateWithLifecycle()
+    val state: HolderSessionState by sharingViewModel.orchestrator.holderSessionState.collectAsStateWithLifecycle()
 
     val animationScope = rememberCoroutineScope()
     val dismissOffset = remember { Animatable(0f) }
@@ -121,7 +131,7 @@ internal fun ShareCredential(
                         navController.navigateToHolderUserCancellationDialog()
                     }
                 } else {
-                    orchestrator.cancel()
+                    sharingViewModel.orchestrator.cancel()
                     withContext(uiDispatcher) { verticalDownAnimation() }
                 }
             }
@@ -129,21 +139,19 @@ internal fun ShareCredential(
     }
 
     MonitorHolderSessionState(
-        holderSessionState = holderSessionState,
+        holderSessionState = sharingViewModel.orchestrator.holderSessionState,
         navController = navController
     )
 
     LaunchedEffect(Unit) {
         scope.launch {
-            if (holderSessionState.value is HolderSessionState.NotStarted) {
-                orchestrator.start()
+            if (sharingViewModel.orchestrator.holderSessionState.value is HolderSessionState.NotStarted) {
+                sharingViewModel.orchestrator.start()
             }
         }
     }
 
-    CompositionLocalProvider(
-        LocalMetroViewModelFactory provides viewModelFactory
-    ) {
+    CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
         Surface(
             modifier = modifier
                 .onSizeChanged { contentHeight = it.height }

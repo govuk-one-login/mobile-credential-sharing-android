@@ -19,27 +19,24 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
-import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
-import uk.gov.onelogin.sharing.core.HolderUiScope
+import uk.gov.onelogin.sharing.core.SharingScope
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedAnalytics.deviceBleDeniedScreen
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
 
 @Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
+@ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class DeviceBleDeniedViewModel(
-    private val analyticsLogger: AnalyticsLogger,
-    private val orchestrator: Orchestrator.Holder,
-    private val resolver: ResolvePrerequisiteAction<HolderSessionState>,
+    private val sharingViewModel: SharingViewModel,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel(),
-    ResolvePrerequisiteAction<HolderSessionState> by resolver {
+    ResolvePrerequisiteAction<HolderSessionState> by sharingViewModel.resolvePrerequisiteAction {
 
-    val isClosing: StateFlow<Boolean> = orchestrator
+    val isClosing: StateFlow<Boolean> = sharingViewModel.orchestrator
         .holderSessionState
         .map { it !is HolderSessionState.Preflight }
         .distinctUntilChanged()
@@ -47,7 +44,7 @@ class DeviceBleDeniedViewModel(
         .stateIn(
             viewModelScope.plus(dispatcher),
             SharingStarted.Eagerly,
-            orchestrator.holderSessionState.value !is HolderSessionState.Preflight
+            sharingViewModel.orchestrator.holderSessionState.value !is HolderSessionState.Preflight
         )
 
     /**
@@ -58,7 +55,7 @@ class DeviceBleDeniedViewModel(
     private val hasBeenPaused = AtomicBoolean(false)
 
     fun recheckPrerequisites(): Job = viewModelScope.launch(dispatcher) {
-        (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
+        (sharingViewModel.orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
             ?.onComplete()
     }
 
@@ -81,14 +78,14 @@ class DeviceBleDeniedViewModel(
     }
 
     fun sendScreenEvent(screenName: String) = viewModelScope.launch(dispatcher) {
-        analyticsLogger.deviceBleDeniedScreen(screenName = screenName)
+        sharingViewModel.analyticsLogger.deviceBleDeniedScreen(screenName = screenName)
     }
 
     fun sendTurnOnBluetoothEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        analyticsLogger.buttonEvent(text = buttonText)
+        sharingViewModel.analyticsLogger.buttonEvent(text = buttonText)
     }
 
     fun sendCancelEvent(buttonText: String) = viewModelScope.launch(dispatcher) {
-        analyticsLogger.buttonEvent(text = buttonText)
+        sharingViewModel.analyticsLogger.buttonEvent(text = buttonText)
     }
 }

@@ -5,13 +5,13 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import uk.gov.onelogin.sharing.core.HolderUiScope
+import uk.gov.onelogin.sharing.core.SharingScope
 import uk.gov.onelogin.sharing.core.Resettable
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.SharingViewModel
 
 @Inject
-@ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
+@ContributesIntoMap(SharingScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class HolderCancellationScreenViewModel(private val orchestrator: Orchestrator.Holder) :
+class HolderCancellationScreenViewModel(private val sharingViewModel: SharingViewModel) :
     ViewModel(),
-    Resettable by orchestrator
+    Resettable by sharingViewModel.orchestrator
