@@ -62,6 +62,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.FakeCredentialRequestHandler
 import uk.gov.onelogin.sharing.orchestration.holder.credential.NoMatchTerminationCase
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
@@ -2549,25 +2550,24 @@ class HolderOrchestratorTest {
             engagementTimer = engagementTimer
         )
 
-        orchestrator.holderSessionState.test {
-            assertEquals(HolderSessionState.NotStarted, awaitItem())
+        orchestrator.holderDisplayState.test {
+            assertEquals(HolderPresentation.Idle, awaitItem().presentation)
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
-                HolderSessionState.PresentingEngagement(
+                HolderPresentation.Engagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code_first")
                 ),
-                awaitItem()
+                awaitItem().presentation
             )
 
             assert(sessionFactory.getCurrentSession() === firstSession)
             engagementTimer.onTimeout?.invoke()
             assertEquals(
-                HolderSessionState.PresentingEngagement(
+                HolderPresentation.Engagement(
                     hiddenEngagementPresentationStub
                 ),
-                awaitItem()
+                awaitItem().presentation
             )
             assert(sessionFactory.getCurrentSession() === firstSession)
 
@@ -2587,14 +2587,13 @@ class HolderOrchestratorTest {
                 secondSession.currentState.value
             )
 
-            assertEquals(HolderSessionState.NotStarted, awaitItem())
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
-                HolderSessionState.PresentingEngagement(
+                HolderPresentation.Engagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code_second")
                 ),
-                awaitItem()
+                awaitItem().presentation
             )
+            expectNoEvents()
         }
     }
 

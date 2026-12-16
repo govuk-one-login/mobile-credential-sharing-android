@@ -23,6 +23,9 @@ import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareTestData.ex
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareTestData.expectedFindOutMoreButtonEvent
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareTestData.expectedScreenEvent
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.Prerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
@@ -154,6 +157,44 @@ class GetReadyToShareViewModelTest {
         viewModel.hasRecheckedPrerequisites.test {
             assertTrue { awaitItem() }
         }
+    }
+
+    @Test
+    fun `Rechecking while terminating does not invoke retained readiness callback`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        var rechecks = 0
+        val onComplete: () -> Unit = { rechecks++ }
+        val missing = listOf(MissingPrerequisites.Bluetooth(BluetoothState.PermissionNotGranted))
+        val sessionState = MutableStateFlow<HolderSessionState>(
+            HolderSessionState.Preflight(missing, onComplete = onComplete)
+        )
+        val displayState = MutableStateFlow(
+            HolderDisplayState(
+                HolderPresentation.Readiness(missing, onComplete = onComplete),
+                HolderCancellation.Cancel
+            )
+        )
+        val viewModel = GetReadyToShareViewModel(
+            analyticsLogger = analyticsLogger,
+            navigator = RetryPrerequisitesNavigator.from(navigationEvents.asFlow()),
+            orchestrator = FakeOrchestrator(
+                initialHolderState = sessionState,
+                displayState = displayState
+            ),
+            resolver = {},
+            dispatcher = dispatcherRule.testDispatcher,
+            mainDispatcher = dispatcherRule.testDispatcher
+        )
+
+        viewModel.recheckPrerequisites().join()
+        assertEquals(1, rechecks)
+
+        sessionState.value = HolderSessionState.SendingTermination
+        displayState.value = displayState.value.copy(cancellation = HolderCancellation.Blocked)
+
+        viewModel.recheckPrerequisites().join()
+        assertEquals(1, rechecks)
     }
 
     @Test

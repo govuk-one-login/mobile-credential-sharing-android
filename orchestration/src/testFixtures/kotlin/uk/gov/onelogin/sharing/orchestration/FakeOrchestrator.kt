@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import uk.gov.onelogin.sharing.core.Resettable
 import uk.gov.onelogin.sharing.cryptoService.scanner.FakeQrParser
 import uk.gov.onelogin.sharing.cryptoService.scanner.QrScanResult
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierSessionState
@@ -22,12 +23,15 @@ class FakeOrchestrator(
     var cancelCount: Int = 0,
     var resetCount: Int = 0,
     var denyConsentCount: Int = 0,
+    displayState: StateFlow<HolderDisplayState>? = null,
     private val onConfirmConsent: () -> Unit = {}
 ) : Orchestrator.Holder,
     Orchestrator.Verifier,
     Resettable {
 
     override val holderSessionState: StateFlow<HolderSessionState> = initialHolderState
+    override val holderDisplayState: StateFlow<HolderDisplayState> =
+        displayState ?: initialHolderState.asFixtureDisplayState()
     override val verifierSessionState: StateFlow<VerifierSessionState> = initialVerifierState
 
     override suspend fun processQrCode(qrCode: String?) {

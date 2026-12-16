@@ -19,6 +19,7 @@ class NonStartedHolderSessionStates : TestParameterValuesProvider() {
             HolderSessionStateStubs.consentPresentationStub
         ),
         HolderSessionState.AwaitingVerifierResolution(),
+        HolderSessionState.SendingTermination,
         HolderSessionStateStubs.userCancellation,
         HolderSessionStateStubs.userJourneyFailure,
         HolderSessionStateStubs.successStub

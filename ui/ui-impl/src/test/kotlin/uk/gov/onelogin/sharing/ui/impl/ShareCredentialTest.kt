@@ -340,10 +340,15 @@ class ShareCredentialTest {
             orchestrator = orchestrator
         )
 
-        composeTestRule.setContent { ShareCredential(component = presenter) }
+        composeTestRule.setContent { SetupExtendedShareCredential(presenter) }
         composeTestRule.waitForIdle()
 
         composeTestRule.waitUntil { orchestrator.startCount == 1 }
+        assertEquals(
+            "HolderPrerequisitesRoute",
+            controller.currentDestination?.route?.substringAfterLast('.')
+        )
+        composeTestRule.onNodeWithTag("progressIndicator").assertIsDisplayed()
     }
 
     @Test

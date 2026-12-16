@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -55,6 +56,8 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequestHandler
 import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequestHandlerImpl
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.toHolderDisplayState
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentationFactory
@@ -118,6 +121,11 @@ class HolderOrchestrator(
             sessionFlow.value.currentState.value
         )
 
+    private val displayState = MutableStateFlow(
+        sessionFlow.value.currentState.value.toHolderDisplayState()
+    )
+    override val holderDisplayState = displayState.asStateFlow()
+
     init {
         transportStateJob = appCoroutineScope.launch {
             peripheralBluetoothTransport.state.collect {
@@ -137,6 +145,7 @@ class HolderOrchestrator(
                     )
                 }
             }
+            displayState.value = sessionFlow.value.currentState.value.toHolderDisplayState()
         }
 
         if (sessionFlow.value.currentState.value !is HolderSessionState.NotStarted) {
@@ -466,10 +475,16 @@ class HolderOrchestrator(
                 )
             }
         }
+        displayState.value = sessionFlow.value.currentState.value.toHolderDisplayState()
     }
 
     private fun enterGraceWindow() {
-        sessionFlow.value.updateEngagementPresentation { it.withoutQr() }
+        val session = sessionFlow.value
+        session.updateEngagementPresentation { it.withoutQr() }
+        val state = session.currentState.value
+        if (session === sessionFlow.value && state is HolderSessionState.PresentingEngagement) {
+            displayState.value = state.toHolderDisplayState()
+        }
         engagementTimer.start(engagementTimingPolicy.graceDelay) {
             refreshEngagementSession()
         }
@@ -1034,6 +1049,16 @@ class HolderOrchestrator(
             }
             if (state.isComplete()) {
                 sessionTimer.stop()
+            }
+            when (state) {
+                // QR renewal keeps the engagement screen while the replacement starts.
+                HolderSessionState.ReadyToPresent -> Unit
+
+                HolderSessionState.SendingTermination -> displayState.update {
+                    it.copy(cancellation = HolderCancellation.Blocked)
+                }
+
+                else -> displayState.value = state.toHolderDisplayState()
             }
             logger.debug(logTag, "$TRANSITION_SUCCESSFUL_TO_STATE $state")
         } catch (exception: IllegalStateException) {

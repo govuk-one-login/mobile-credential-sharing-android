@@ -3,6 +3,7 @@ package uk.gov.onelogin.sharing.orchestration
 import android.Manifest
 import kotlinx.coroutines.flow.StateFlow
 import uk.gov.onelogin.sharing.core.Resettable
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
@@ -26,6 +27,9 @@ interface Orchestrator : Resettable {
 
     interface Holder : Orchestrator {
         val holderSessionState: StateFlow<HolderSessionState>
+
+        /** The Holder screen and controls for the current journey. */
+        val holderDisplayState: StateFlow<HolderDisplayState>
 
         suspend fun confirmConsent()
 
