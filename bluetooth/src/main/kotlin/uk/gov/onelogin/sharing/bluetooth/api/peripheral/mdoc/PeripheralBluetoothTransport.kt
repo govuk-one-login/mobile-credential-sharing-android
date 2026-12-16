@@ -28,4 +28,6 @@ interface PeripheralBluetoothTransport :
     suspend fun notifySessionEnd()
 
     suspend fun stopAdvertising()
+
+    suspend fun reset()
 }

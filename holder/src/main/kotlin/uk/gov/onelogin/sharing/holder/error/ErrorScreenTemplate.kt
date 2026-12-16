@@ -15,21 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uk.gov.android.ui.componentsv2.button.ButtonTypeV2
 import uk.gov.android.ui.componentsv2.button.GdsButton
-import uk.gov.android.ui.componentsv2.heading.GdsHeading
-import uk.gov.android.ui.componentsv2.heading.GdsHeadingAlignment
-import uk.gov.android.ui.componentsv2.images.GdsIcon
 import uk.gov.android.ui.patterns.errorscreen.v2.ErrorScreen
-import uk.gov.android.ui.patterns.errorscreen.v2.ErrorScreenIcon
 import uk.gov.logging.api.analytics.extensions.getEnglishString
 import uk.gov.onelogin.sharing.holder.R
 
@@ -77,42 +71,19 @@ fun ErrorScreenTemplate(
         title = errorTemplateTitle(titleText),
         body = body,
         supportingText = null,
-        primaryButton = errorTemplateButton(buttonBehaviour)
-    )
-}
-
-private fun errorTemplateButton(buttonBehaviour: () -> Unit): @Composable () -> Unit = {
-    GdsButton(
-        text = stringResource(R.string.holder_generic_error_button),
-        buttonType = ButtonTypeV2.Primary(),
-        onClick = buttonBehaviour,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-private fun errorTemplateTitle(titleText: String): @Composable (Dp) -> Unit = { horizontalPadding ->
-    GdsHeading(
-        text = titleText,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding),
-        textAlign = GdsHeadingAlignment.CenterAligned
-    )
-}
-
-private val errorIconContent: @Composable (Dp) -> Unit = { horizontalPadding ->
-    GdsIcon(
-        image = ImageVector.vectorResource(ErrorScreenIcon.ErrorIcon.icon),
-        contentDescription = stringResource(ErrorScreenIcon.ErrorIcon.description),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding),
-        color = MaterialTheme.colorScheme.onBackground
+        primaryButton = {
+            GdsButton(
+                text = stringResource(R.string.holder_generic_error_button),
+                buttonType = ButtonTypeV2.Primary(),
+                onClick = buttonBehaviour,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     )
 }
 
 @Composable
-private fun HandleNavigationEvent(
+fun HandleNavigationEvent(
     navigationEvent: NavigationEvent?,
     context: Context,
     onUpdateNavigationEvent: (String) -> Unit,

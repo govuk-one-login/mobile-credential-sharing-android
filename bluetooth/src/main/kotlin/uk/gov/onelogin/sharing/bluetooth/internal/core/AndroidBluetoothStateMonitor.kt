@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.Build
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import uk.gov.logging.api.v3.Logger
@@ -79,5 +80,10 @@ class AndroidBluetoothStateMonitor(private val appContext: Context, private val 
         } catch (e: IllegalArgumentException) {
             logger.error(logTag, e.message ?: "Illegal argument exception", e)
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun reset() {
+        _states.resetReplayCache()
     }
 }

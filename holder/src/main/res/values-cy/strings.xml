@@ -19,6 +19,7 @@
     <string name="find_out_how_sharing_works">Darganfyddwch sut mae rhannu yn gweithio</string>
     <string name="get_ready_to_share">Paratoi i rannu</string>
     <string name="go_back_to_documents">Ewch yn ôl i dogfennau</string>
+    <string name="continue_one_word">Parhau</string>
     <string name="holder_consent_organization_sentence">Mae’r person sy’n gwneud y gwiriad yn defnyddio ap cymeradwy wedi’i bweru gan %1$s</string>
     <string name="how_long_they_will_keep_your_details" translatable="true">am faint o amser y byddant yn cadw eich manylion</string>
     <string name="how_your_details_can_be_used" translatable="true">sut y gall eich manylion gael ei ddefnyddio</string>
@@ -39,6 +40,7 @@
     <string name="turn_on_bluetooth_before_sharing">Cyn y gallwch rannu, mae angen i chi droi Bluetooth ymlaen.</string>
     <string name="use_encryption_when_storing_your_details" translatable="true">ddefnyddio amgryptio wrth storio’ch manylion</string>
     <string name="use_qr_code_to_connect_next">Ni fyddwch yn cysylltu â dyfais ar hyn o bryd. Byddwch yn defnyddio cod QR i wneud hynny nesaf.</string>
+    <string name="start_again_with_a_new_qr_code">Bydd angen i chi ddechrau eto gyda chod QR newydd.</string>
     <string name="you_cannot_share_your_details">Mae hyn yn golygu na allwch rannu eich manylion.</string>
     <string name="you_may_be_able_to_use_a_physical_document_instead">Efallai y gallwch ddefnyddio dogfen gorfforol yn lle hynny.</string>
     <string name="you_need_to_allow_connection_to_nearby_devices">Mae angen i chi ganiatáu cysylltiad â dyfeisiau cyfagos</string>

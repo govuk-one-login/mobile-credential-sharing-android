@@ -152,4 +152,26 @@ class AndroidBluetoothStateMonitorTest {
             assertEquals(BluetoothStatus.UNKNOWN, awaitItem())
         }
     }
+
+    @Test
+    fun `calling reset clears the stateflow object`() = runTest {
+        every { mockAdapter.isEnabled } returns true
+
+        monitor.states.test {
+            monitor.start()
+            assertEquals(BluetoothStatus.ON, awaitItem())
+
+            assertEquals(
+                1,
+                monitor.states.replayCache.size
+            )
+
+            monitor.reset()
+
+            assertEquals(
+                0,
+                monitor.states.replayCache.size
+            )
+        }
+    }
 }

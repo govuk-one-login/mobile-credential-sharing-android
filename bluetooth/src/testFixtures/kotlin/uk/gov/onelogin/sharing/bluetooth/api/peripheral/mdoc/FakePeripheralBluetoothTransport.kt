@@ -50,4 +50,13 @@ class FakePeripheralBluetoothTransport(
         sendMessageCalls++
         return sendMessageResultDeferred?.await() ?: sendMessageResult
     }
+
+    override suspend fun reset() {
+        startCalls = 0
+        stopCalls = 0
+        stopAdvertisingCalls = 0
+        lastStopSendEndCommand = null
+        lastUuid = null
+        sendMessageCalls = 0
+    }
 }

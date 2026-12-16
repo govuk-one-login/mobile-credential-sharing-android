@@ -5,18 +5,25 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import io.mockk.mockk
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import org.junit.runner.RunWith
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransportError
+import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.AwaitingUserConsent
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.AwaitingVerifierResolution
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Cancelled
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_CONNECTION_ERROR
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_RESTRICTED
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.BLUETOOTH_TURNED_OFF
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Failed.FailureReason.GENERIC
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Complete.Success
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.NotStarted
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.Preflight
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.PresentingEngagement
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.ProcessingEstablishment
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.ProcessingResponse
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState.ReadyToPresent
@@ -237,7 +244,7 @@ class HolderSessionStateTest {
                 )
             )
         )
-        assertTrue { failed.isUnrecoverableBluetoothPrerequisite() }
+        assertEquals(BLUETOOTH_RESTRICTED, failed.analyseFailureReason())
     }
 
     @Test
@@ -250,7 +257,7 @@ class HolderSessionStateTest {
                 )
             )
         )
-        assertTrue { failed.isUnrecoverableBluetoothPrerequisite() }
+        assertEquals(BLUETOOTH_RESTRICTED, failed.analyseFailureReason())
     }
 
     @Test
@@ -264,7 +271,37 @@ class HolderSessionStateTest {
             )
         )
         assertIs<SessionErrorReason.UnrecoverablePrerequisite>(failed.sessionReason)
-        assertFalse { failed.isUnrecoverableBluetoothPrerequisite() }
+        assertEquals(GENERIC, failed.analyseFailureReason())
+    }
+
+    @Test
+    fun `Failed returns bluetooth disconnected state when Bluetooth error is disconnected`() {
+        val failed = Failed(
+            SessionError(
+                "Device cannot perform journey",
+                SessionErrorReason.UnrecoverableThrowable(
+                    BluetoothDisconnectedException("", Throwable())
+                )
+            )
+        )
+        assertIs<SessionErrorReason.UnrecoverableThrowable>(failed.sessionReason)
+        assertEquals(BLUETOOTH_CONNECTION_ERROR, failed.analyseFailureReason())
+    }
+
+    @Test
+    fun `Failed returns bluetooth turned off state when Bluetooth is turned off error state`() {
+        val failed = Failed(
+            SessionError(
+                "Device cannot perform journey",
+                SessionErrorReason.InvalidBluetoothState(
+                    PeripheralBluetoothStateException(
+                        PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                    )
+                )
+            )
+        )
+        assertIs<SessionErrorReason.InvalidBluetoothState>(failed.sessionReason)
+        assertEquals(BLUETOOTH_TURNED_OFF, failed.analyseFailureReason())
     }
 
     @Test
@@ -278,7 +315,7 @@ class HolderSessionStateTest {
             )
         )
         assertIs<SessionErrorReason.UnrecoverablePrerequisite>(failed.sessionReason)
-        assertFalse { failed.isUnrecoverableBluetoothPrerequisite() }
+        assertEquals(GENERIC, failed.analyseFailureReason())
     }
 
     @Test
@@ -290,7 +327,7 @@ class HolderSessionStateTest {
             )
         )
         assertIs<SessionErrorReason.UnrecoverableThrowable>(failed.sessionReason)
-        assertFalse { failed.isUnrecoverableBluetoothPrerequisite() }
+        assertEquals(GENERIC, failed.analyseFailureReason())
     }
 
     @Test

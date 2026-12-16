@@ -1,5 +1,7 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransportError
 import uk.gov.onelogin.sharing.cryptoService.DeviceRequestStub.deviceRequestStub
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
@@ -23,6 +25,16 @@ object HolderSessionStateStubs {
             "Device cannot perform journey",
             SessionErrorReason.UnrecoverablePrerequisite(
                 MissingPrerequisites.Bluetooth(BluetoothState.Restricted)
+            )
+        )
+    )
+    val bluetoothOffFailure: HolderSessionState = HolderSessionState.Complete.Failed(
+        SessionError(
+            "Device cannot perform journey",
+            SessionErrorReason.InvalidBluetoothState(
+                PeripheralBluetoothStateException(
+                    PeripheralBluetoothTransportError.BLUETOOTH_TURNED_OFF
+                )
             )
         )
     )

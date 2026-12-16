@@ -650,4 +650,21 @@ class AndroidPeripheralBluetoothTransportTest {
 
         assertThat(gattServerManager.disconnectCalls, equalTo(0))
     }
+
+    @Test
+    fun `resetting transport initialises and resets its members`() = runTest(
+        dispatcherRule.testDispatcher
+    ) {
+        transport.monitoringJob.start()
+        transport.start(uuid)
+        advanceUntilIdle()
+
+        transport.reset()
+        advanceUntilIdle()
+
+        assertEquals(PeripheralBluetoothState.Idle, transport.state.value)
+        assert(bluetoothStateMonitor.hasBeenReset)
+        assertEquals(1, gattServerManager.closeCalls)
+        assertEquals(1, bluetoothStateMonitor.stopCalls)
+    }
 }
