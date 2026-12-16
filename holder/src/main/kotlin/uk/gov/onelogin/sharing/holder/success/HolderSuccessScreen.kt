@@ -34,7 +34,6 @@ internal fun HolderSuccessScreen(
 
     if (immediatelyReset) {
         LaunchedEffect(Unit) {
-            viewModel.reset()
             currentExitJourney()
         }
         return
@@ -43,7 +42,6 @@ internal fun HolderSuccessScreen(
     val scope = rememberCoroutineScope()
     BackHandler(enabled = true) {
         scope.launch {
-            viewModel.reset()
             onExitJourney()
         }
     }

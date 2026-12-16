@@ -26,7 +26,6 @@ class ErrorScreenTemplateViewModel(
     val navigationEvent: SharedFlow<NavigationEvent?> = _navigationEvent
 
     fun exit() = viewModelScope.launch {
-        orchestrator.reset()
         _navigationEvent.emit(NavigationEvent.ExitJourney)
     }
 

@@ -22,6 +22,5 @@ class HolderSuccessViewModel(
 ) : ViewModel(),
     Resettable {
     override fun reset() {
-        viewModelScope.launch { orchestrator.reset() }
     }
 }

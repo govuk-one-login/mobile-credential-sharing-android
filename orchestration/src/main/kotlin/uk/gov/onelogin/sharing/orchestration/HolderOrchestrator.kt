@@ -119,15 +119,17 @@ class HolderOrchestrator(
             sessionFlow.value.currentState.value
         )
 
-    init {
+    override fun start() {
         transportStateJob = appCoroutineScope.launch {
             peripheralBluetoothTransport.state.collect {
                 handleMdocState(it)
             }
         }
-    }
 
-    override fun start() {
+        signingJob=null
+        engagementTimer.reset()
+        consentInFlight.set(false)
+
         if (sessionFlow.value.isComplete()) {
             consentInFlight.set(false)
             sessionFlow.update {
@@ -437,17 +439,6 @@ class HolderOrchestrator(
     }
 
     override fun reset() {
-        engagementTimer.stop()
-        signingJob?.cancel()
-        consentInFlight.set(false)
-        sessionFlow.update {
-            sessionFactory.create().also {
-                logger.debug(
-                    logTag,
-                    createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
-                )
-            }
-        }
     }
 
     private fun enterGraceWindow() {
@@ -1156,6 +1147,14 @@ class HolderOrchestrator(
         } else {
             stopAdvertising(sendEndCommand = false)
         }
+
+        logger.debug(
+            logTag,
+            createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
+        )
+
+        transportStateJob?.cancel()
+        transportStateJob = null
 
         safeTransitionTo(finalState)
     }
