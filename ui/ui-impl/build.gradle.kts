@@ -50,7 +50,9 @@ dependencies {
 
     listOf(
         projects.prerequisiteGateImpl,
+        libs.uk.gov.logging.robolectric,
         testFixtures(projects.analytics),
+        testFixtures(projects.cameraService),
         testFixtures(projects.core),
         testFixtures(projects.orchestration),
         testFixtures(projects.holder),
