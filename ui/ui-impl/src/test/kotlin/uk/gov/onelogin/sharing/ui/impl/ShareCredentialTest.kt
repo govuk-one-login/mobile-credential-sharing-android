@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -178,12 +179,10 @@ class ShareCredentialTest {
                 waitForIdle()
             }
 
-            composeTestRule.waitUntil(
-                "Unexpected route found!: ${controller.currentDestination?.route}"
-            ) {
-                controller.currentDestination?.route
-                    ?.contains("HolderCancellationDialogRoute")
-                    ?: false
+            composeTestRule.waitUntil("Stop the check dialogue wasn't displayed!") {
+                composeTestRule.onAllNodesWithText(STOP_CHECK_DIALOG_TITLE)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
             }
         }
 
@@ -203,13 +202,132 @@ class ShareCredentialTest {
 
         performCloseJourneyViaButton(presenter)
 
-        composeTestRule.waitUntil(
-            "Unexpected route found!: ${controller.currentDestination?.route}"
-        ) {
-            controller.currentDestination?.route
-                ?.contains("HolderCancellationDialogRoute")
-                ?: false
+        composeTestRule.waitUntil("Stop the check dialogue wasn't displayed!") {
+            composeTestRule.onAllNodesWithText(STOP_CHECK_DIALOG_TITLE)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Stopping the check from the dialog cancels the journey when not awaiting consent`() =
+        runTest {
+            val orchestrator = FakeOrchestrator(
+                initialHolderState = MutableStateFlow(HolderSessionState.ProcessingEstablishment())
+            )
+            val presenter = FakeCredentialPresenter(
+                appGraph = appGraph,
+                orchestrator = orchestrator
+            )
+
+            performCloseJourneyViaButton(presenter)
+            composeTestRule.onNodeWithText(STOP_THE_CHECK_BUTTON).performClick()
+
+            composeTestRule.waitUntil(
+                "Stopping the check should have cancelled the journey!"
+            ) { orchestrator.cancelCount == 1 }
+            assertEquals(0, orchestrator.denyConsentCount)
+        }
+
+    @Test
+    @UiThreadTest
+    fun `Stopping the check from the dialog denies consent when awaiting consent`() = runTest {
+        val orchestrator = FakeOrchestrator(
+            initialHolderState = MutableStateFlow(
+                HolderSessionState.AwaitingUserConsent(
+                    request = mockk(relaxed = true),
+                    presentation = ConsentPresentation(
+                        documents = emptyList(),
+                        privacyPolicyUrl = "https://verifier.example/privacy",
+                        organizationName = "Organisation Ltd"
+                    )
+                )
+            )
+        )
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = orchestrator
+        )
+
+        composeTestRule.run {
+            setContent { SetupExtendedShareCredential(presenter) }
+            waitForIdle()
+            onAllNodesWithText("Cancel and go back to documents").onFirst().performClick()
+            waitForIdle()
+            onNodeWithText(STOP_THE_CHECK_BUTTON).performClick()
+        }
+
+        composeTestRule.waitUntil(
+            "Stopping the check should have denied consent!"
+        ) { orchestrator.denyConsentCount == 1 }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Continuing with the check closes the dialog without stopping the journey`() = runTest {
+        val orchestrator = FakeOrchestrator(
+            initialHolderState = MutableStateFlow(HolderSessionState.ProcessingEstablishment())
+        )
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = orchestrator
+        )
+
+        performCloseJourneyViaButton(presenter)
+        composeTestRule.onNodeWithText(STOP_CHECK_DIALOG_TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(CONTINUE_WITH_THE_CHECK_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(STOP_CHECK_DIALOG_TITLE).assertDoesNotExist()
+        assertEquals(0, orchestrator.cancelCount)
+        assertEquals(0, orchestrator.denyConsentCount)
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Stop the check dialog closes when the journey completes`() = runTest {
+        val holderState = MutableStateFlow<HolderSessionState>(
+            HolderSessionState.ProcessingEstablishment()
+        )
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = FakeOrchestrator(initialHolderState = holderState)
+        )
+
+        performCloseJourneyViaButton(presenter)
+        composeTestRule.onNodeWithText(STOP_CHECK_DIALOG_TITLE).assertIsDisplayed()
+
+        holderState.value = HolderSessionState.Complete.Cancelled
+
+        composeTestRule.waitUntil("Stop the check dialogue wasn't closed!") {
+            composeTestRule.onAllNodesWithText(STOP_CHECK_DIALOG_TITLE)
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Stop the check dialog survives state restoration`() = runTest {
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = FakeOrchestrator(
+                initialHolderState = MutableStateFlow(HolderSessionState.ProcessingEstablishment())
+            )
+        )
+        val restorationTester = StateRestorationTester(composeTestRule)
+
+        restorationTester.setContent { SetupExtendedShareCredential(presenter) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(STOP_CHECK_DIALOG_TITLE).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(STOP_CHECK_DIALOG_TITLE).assertIsDisplayed()
     }
 
     @Test
@@ -603,5 +721,11 @@ class ShareCredentialTest {
             navController = controller,
             viewModelFactory = uiGraph.metroViewModelFactory
         )
+    }
+
+    private companion object {
+        const val STOP_CHECK_DIALOG_TITLE = "Are you sure you want to stop the check?"
+        const val STOP_THE_CHECK_BUTTON = "Stop the check"
+        const val CONTINUE_WITH_THE_CHECK_BUTTON = "Continue with the check"
     }
 }
