@@ -117,6 +117,8 @@ class HolderOrchestrator(
     private val currentContext: HolderSessionContext get() = currentSession.sessionContext
     private val sessionState: HolderSessionState get() = currentSession.currentState.value
 
+    private val postPreflightChecks: () -> Unit = { sessions.post { performPreflightChecks() } }
+
     override val holderSessionState: StateFlow<HolderSessionState> = sessions.state
         .filterNotNull()
         .filterNot { it is HolderSessionState.Complete.Expired }
@@ -127,7 +129,7 @@ class HolderOrchestrator(
         )
 
     init {
-        transportStateJob = appCoroutineScope.launch {
+        transportStateJob = sessions.post {
             peripheralBluetoothTransport.state.collect {
                 handleMdocState(it)
             }
@@ -232,7 +234,7 @@ class HolderOrchestrator(
                     HolderSessionState.Preflight(
                         missingPrerequisites = prerequisiteCheck,
                         enableBluetoothDenied = wasAwaitingBluetoothEnabled,
-                        onComplete = ::performPreflightChecks
+                        onComplete = postPreflightChecks
                     )
                 }
             }.let(::safeTransitionTo)
@@ -466,7 +468,7 @@ class HolderOrchestrator(
     private fun enterGraceWindow() {
         currentSession.updateEngagementPresentation { it.withoutQr() }
         engagementTimer.start(engagementTimingPolicy.graceDelay) {
-            refreshEngagementSession()
+            sessions.post { refreshEngagementSession() }.join()
         }
     }
 
@@ -1022,7 +1024,7 @@ class HolderOrchestrator(
             currentSession.transitionTo(state)
             if (state is HolderSessionState.PresentingEngagement) {
                 engagementTimer.start(engagementTimingPolicy.qrVisibleDuration) {
-                    enterGraceWindow()
+                    sessions.post{ enterGraceWindow() }.join()
                 }
             } else {
                 engagementTimer.stop()
