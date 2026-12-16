@@ -114,4 +114,9 @@
     <string name="come_back_to_this_app_and_continue">Dewch yn ôl i’r ap hwn i barhau i rannu.</string>
     <string name="you_will_not_connect_with_a_device_yet">Ni fyddwch yn cysylltu â dyfais ar hyn o bryd.</string>
     <string name="go_to_phone_settings">Ewch i osodiadau ffôn</string>
+
+    <!-- QR Screenshot Alert -->
+    <string name="qr_screenshot_alert_title">Ni allwch ddefnyddio sgrinlun</string>
+    <string name="qr_screenshot_alert_body">Mae angen i chi ddangos y cod QR yn yr ap. Ni fydd sgrinlun ohono yn gweithio.</string>
+    <string name="qr_screenshot_alert_ok_button">OK</string>
 </resources>
