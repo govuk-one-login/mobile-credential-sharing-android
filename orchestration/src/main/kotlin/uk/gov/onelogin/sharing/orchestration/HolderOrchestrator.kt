@@ -109,6 +109,7 @@ class HolderOrchestrator(
     private val sessionFlow = MutableStateFlow(sessionFactory.create())
     private val currentSession: HolderSession get() = sessionFlow.value
     private val currentContext: HolderSessionContext get() = sessionFlow.value.sessionContext
+    private val sessionState: HolderSessionState get() = currentSession.currentState.value
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val holderSessionState: StateFlow<HolderSessionState> = sessionFlow.flatMapLatest {
@@ -141,7 +142,7 @@ class HolderOrchestrator(
             }
         }
 
-        if (currentSession.currentState.value !is HolderSessionState.NotStarted) {
+        if (sessionState !is HolderSessionState.NotStarted) {
             logger.error(
                 logTag,
                 START_ORCHESTRATION_ERROR,
@@ -219,7 +220,7 @@ class HolderOrchestrator(
 
                 else -> {
                     val wasAwaitingBluetoothEnabled =
-                        (currentSession.currentState.value as? HolderSessionState.Preflight)
+                        (sessionState as? HolderSessionState.Preflight)
                             ?.requiresBluetoothEnabled() == true
 
                     HolderSessionState.Preflight(
@@ -245,7 +246,7 @@ class HolderOrchestrator(
             return
         }
 
-        val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
+        val state = sessionState as? HolderSessionState.AwaitingUserConsent
         val context = currentContext
         try {
             assert(state is HolderSessionState.AwaitingUserConsent) {
@@ -306,7 +307,7 @@ class HolderOrchestrator(
         } catch (e: CredentialSigningException.Recoverable) {
             // Neutral outcome: keep the session active on the consent screen.
             // The user can retry, deny, or cancel.
-            val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
+            val state = sessionState as? HolderSessionState.AwaitingUserConsent
             consentInFlight.set(false)
             activeSession.updateConsentPresentation { it.copy(isBusy = false) }
             logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
@@ -388,7 +389,7 @@ class HolderOrchestrator(
     }
 
     private fun denyConsentBehaviour() {
-        val state = holderSessionState.value
+        val state = sessionState
         val context = currentContext
         try {
             check(state is HolderSessionState.AwaitingUserConsent) {
@@ -459,7 +460,7 @@ class HolderOrchestrator(
     }
 
     private suspend fun refreshEngagementSession() {
-        if (currentSession.currentState.value !is HolderSessionState.PresentingEngagement) {
+        if (sessionState !is HolderSessionState.PresentingEngagement) {
             logger.debug(
                 logTag,
                 "Skipping engagement refresh: session is no longer presenting engagement"
@@ -492,7 +493,7 @@ class HolderOrchestrator(
     private suspend fun handleMdocState(state: PeripheralBluetoothState) {
         logger.debug(logTag, "state = $state")
 
-        val currentState = currentSession.currentState.value
+        val currentState = sessionState
         when {
             currentState.isComplete() -> "Session already complete, ignoring BLE state"
 
@@ -668,7 +669,7 @@ class HolderOrchestrator(
      * Returns the [ECPrivateKey] if preconditions are met, or `null` if termination was triggered.
      */
     private fun validateSessionEstablishmentPreconditions(): ECPrivateKey? {
-        val currentState = holderSessionState.value
+        val currentState = sessionState
 
         if (currentState !is HolderSessionState.ProcessingEstablishment) {
             val message = "Sequencing violation: message received in state $currentState"
@@ -997,12 +998,12 @@ class HolderOrchestrator(
     private fun safeTransitionTo(
         state: HolderSessionState,
         logMessage: String = CANNOT_TRANSITION_TO_STATE.format(
-            currentSession.currentState.value,
+            sessionState,
             state
         ),
         exceptionWrapper: ((String, Throwable) -> Exception)? = null
     ) {
-        if (currentSession.currentState.value == state) {
+        if (sessionState == state) {
             return
         }
 
@@ -1026,7 +1027,7 @@ class HolderOrchestrator(
     }
 
     private fun handlePeerTermination(status: SessionDataStatus) {
-        val currentState = holderSessionState.value
+        val currentState = sessionState
         logger.debug(logTag, "Peer termination received (status: $status) in state: $currentState")
 
         when (currentState) {
@@ -1075,7 +1076,7 @@ class HolderOrchestrator(
         }
 
     private fun handleConnectionLoss(address: String? = null, isGattEnd: Boolean = false) {
-        val currentState = holderSessionState.value
+        val currentState = sessionState
 
         if (currentState.isComplete() || currentState is HolderSessionState.SendingTermination) {
             return
