@@ -1,60 +1,22 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
 import uk.gov.onelogin.sharing.core.Completable
-import uk.gov.onelogin.sharing.core.UserCancellable
 import uk.gov.onelogin.sharing.models.mdoc.sessionEstablishment.deviceRequest.DeviceRequest
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 import uk.gov.onelogin.sharing.prerequisites.api.MissingPrerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.Prerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
-import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
-import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 
 /**
  * Represents a digital credential verification journey's state for devices that contain digital
  * credentials.
  */
-sealed class HolderSessionState :
-    Completable,
-    UserCancellable {
+sealed class HolderSessionState : Completable {
     /**
      * @return `true` when the high-level journey is in an end state. Otherwise `false`.
      */
     override fun isComplete(): Boolean = this is Complete
-
-    override fun userCanCancel(): Boolean = when (this) {
-        is ProcessingEstablishment -> presentation.isCancellable
-        is ProcessingResponse -> presentation.isCancellable
-        is AwaitingVerifierResolution -> presentation.isCancellable
-        else -> this::class in cancellableStates
-    }
-    override fun shouldConfirmCancellation(): Boolean = this::class in cancelConfirmationRequired
-
-    override fun hideCloseButton(): Boolean = when (this) {
-        is Preflight -> requiresBluetoothEnabledAfterDenial()
-        is ProcessingEstablishment -> !presentation.showCloseButton
-        is ProcessingResponse -> !presentation.showCloseButton
-        is AwaitingVerifierResolution -> !presentation.showCloseButton
-        else -> this::class in hiddenCloseButtonStates
-    }
-
-    /**
-     * Whether a system back press should be intercepted and ignored for this state.
-     *
-     * This is the loading-screen states' counterpart to [userCanCancel]: when a loading phase is
-     * not cancellable (for example "Sharing your details", where an in-flight transaction must not
-     * be interrupted), the User must remain on the screen, so system back is swallowed rather than
-     * navigating away.
-     *
-     * @return `true` when a loading phase is non-cancellable. Otherwise `false`.
-     */
-    fun blocksSystemBack(): Boolean = when (this) {
-        is ProcessingEstablishment -> !presentation.isCancellable
-        is ProcessingResponse -> !presentation.isCancellable
-        is AwaitingVerifierResolution -> !presentation.isCancellable
-        else -> false
-    }
 
     /**
      * Null-value object declaring that a User hasn't started a digital credential verification
@@ -86,20 +48,6 @@ sealed class HolderSessionState :
             it.prerequisite == Prerequisite.BLUETOOTH &&
                 it.getAction() == PrerequisiteAction.EnableBluetooth
         }
-
-        /**
-         * Bluetooth permission was previously denied but the in-app prompt can be shown again.
-         */
-        fun requiresBluetoothPermission(): Boolean = missingPrerequisites.any {
-            (it as? MissingPrerequisites.Bluetooth)?.state ==
-                BluetoothState.PermissionNotGranted
-        }
-
-        /**
-         * Check if device's Bluetooth is still turned off after the user declined to enable it
-         */
-        fun requiresBluetoothEnabledAfterDenial(): Boolean =
-            enableBluetoothDenied && requiresBluetoothEnabled()
     }
 
     /**
@@ -111,14 +59,12 @@ sealed class HolderSessionState :
     /**
      * The holder device is now showing encoded engagement data.
      *
-     * @param presentation The information shown on the engagement screen. During the grace window
-     * shortly before the refresh deadline, the orchestrator updates this in place (without a state
-     * transition) so that [EngagementPresentation.qrPayload] is `null`, hiding the expired QR while
-     * the current session keeps advertising. A refreshed session then emits a new
-     * [HolderSessionState.PresentingEngagement] carrying a fresh payload.
+     * @param presentation The initial engagement content when this phase is supplied at startup.
+     * The live Session stays in this phase while the Orchestrator hides the QR in display state.
      */
-    data class PresentingEngagement(val presentation: EngagementPresentation) :
-        HolderSessionState()
+    data class PresentingEngagement(
+        val presentation: EngagementPresentation = EngagementPresentation(null, false)
+    ) : HolderSessionState()
 
     /**
      * State for when the Android-powered device is connected with another device and the
@@ -139,12 +85,12 @@ sealed class HolderSessionState :
      *
      * @param request The original decrypted [DeviceRequest]. Retained for building the
      * DeviceResponse on approval.
-     * @param presentation The information shown on the consent screen:
-     *    - The attributes plus the verified ReaderAuth privacy-policy link and organisation name.
+     * @param presentation The initial consent content when this phase is supplied at startup.
+     * The Orchestrator publishes live consent content through its display state.
      */
     data class AwaitingUserConsent(
         val request: DeviceRequest,
-        val presentation: ConsentPresentation
+        val presentation: ConsentPresentation = ConsentPresentation(emptyList(), "", "")
     ) : HolderSessionState()
 
     /**
@@ -239,27 +185,5 @@ sealed class HolderSessionState :
          * on the replacement session).
          */
         data object Expired : Complete("Engagement session expired and was refreshed")
-    }
-
-    companion object {
-        @JvmStatic
-        private val cancelConfirmationRequired = listOf(
-            AwaitingUserConsent::class,
-            ProcessingEstablishment::class,
-            ProcessingResponse::class,
-            AwaitingVerifierResolution::class
-        )
-
-        @JvmStatic
-        private val cancellableStates = listOf(
-            Preflight::class,
-            PresentingEngagement::class,
-            AwaitingUserConsent::class
-        ) + cancelConfirmationRequired
-
-        @JvmStatic
-        private val hiddenCloseButtonStates = listOf(
-            AwaitingUserConsent::class
-        )
     }
 }

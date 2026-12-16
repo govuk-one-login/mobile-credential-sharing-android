@@ -20,11 +20,13 @@ class HolderSessionTerminatorImpl(
         logger.debug(logTag, "Waiting ${TERMINATION_DELAY_MS}ms before sending GATT End")
         delay(TERMINATION_DELAY_MS.milliseconds)
 
-        logger.debug(logTag, "Sending GATT End (0x02) to verifier")
-        peripheralBluetoothTransport.notifySessionEnd()
-
-        logger.debug(logTag, "Stopping BLE peripheral")
-        peripheralBluetoothTransport.stop(sendEndCommand = false)
+        try {
+            logger.debug(logTag, "Sending GATT End (0x02) to verifier")
+            peripheralBluetoothTransport.notifySessionEnd()
+        } finally {
+            logger.debug(logTag, "Stopping BLE peripheral")
+            peripheralBluetoothTransport.stop(sendEndCommand = false)
+        }
 
         logger.debug(logTag, "Holder session terminated")
     }

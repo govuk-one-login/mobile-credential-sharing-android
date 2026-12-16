@@ -1,6 +1,7 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -11,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.FakePeripheralBluetoothTransport
+import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothTransport
 import uk.gov.onelogin.sharing.core.MainDispatcherRule
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -35,6 +37,21 @@ class HolderSessionTerminatorImplTest {
 
         assertEquals(1, fakeTransport.notifySessionEndCalls)
         assertEquals(1, fakeTransport.stopCalls)
+    }
+
+    @Test
+    fun `terminate stops the peripheral even when the end notification fails`() = runTest {
+        val transport = object : PeripheralBluetoothTransport by fakeTransport {
+            override suspend fun notifySessionEnd() {
+                error("Unable to send GATT End")
+            }
+        }
+
+        assertFailsWith<IllegalStateException> {
+            HolderSessionTerminatorImpl(transport, logger).terminate()
+        }
+        assertEquals(1, fakeTransport.stopCalls)
+        assertEquals(false, fakeTransport.lastStopSendEndCommand)
     }
 
     @Test

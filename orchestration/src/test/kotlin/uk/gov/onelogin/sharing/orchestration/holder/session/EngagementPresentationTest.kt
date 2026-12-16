@@ -3,7 +3,9 @@ package uk.gov.onelogin.sharing.orchestration.holder.session
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.displayState
 
 class EngagementPresentationTest {
 
@@ -20,18 +22,27 @@ class EngagementPresentationTest {
     }
 
     @Test
-    fun `Engagement presentation cancellation rule matches the PresentingEngagement state`() {
-        val state = HolderSessionState.PresentingEngagement(
-            engagementPresentationStub.copy(qrPayload = "qr")
+    fun `Engagement presentation supplies the cancellation policy for the display`() {
+        val presentation = EngagementPresentation(
+            qrPayload = "qr",
+            cancelRequiresConfirmation = false
         )
 
         assertEquals(
-            state.userCanCancel(),
-            state.presentation.cancelRequiresConfirmation != null
+            HolderCancellation.Cancel,
+            HolderPresentation.Engagement(presentation).displayState().cancellation
         )
         assertEquals(
-            state.shouldConfirmCancellation(),
-            state.presentation.cancelRequiresConfirmation
+            HolderCancellation.ConfirmCancel,
+            HolderPresentation.Engagement(
+                presentation.copy(cancelRequiresConfirmation = true)
+            ).displayState().cancellation
+        )
+        assertEquals(
+            HolderCancellation.Unavailable,
+            HolderPresentation.Engagement(
+                presentation.copy(cancelRequiresConfirmation = null)
+            ).displayState().cancellation
         )
     }
 }

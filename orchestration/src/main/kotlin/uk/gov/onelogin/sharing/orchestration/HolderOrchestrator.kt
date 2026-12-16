@@ -7,21 +7,19 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.security.cert.X509Certificate
 import java.security.interfaces.ECPrivateKey
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothState
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
@@ -48,7 +46,6 @@ import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.START_ORCH
 import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.START_ORCHESTRATION_SUCCESS
 import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.TRANSITION_SUCCESSFUL_TO_STATE
 import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.completedPrerequisiteChecks
-import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.createSessionResetMessage
 import uk.gov.onelogin.sharing.orchestration.Orchestrator.LogMessages.recreateSessionOnStartMessage
 import uk.gov.onelogin.sharing.orchestration.exceptions.BluetoothDisconnectedException
 import uk.gov.onelogin.sharing.orchestration.exceptions.OrchestratorCannotStartException
@@ -57,6 +54,9 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequestHandlerImpl
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
 import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.displayState
 import uk.gov.onelogin.sharing.orchestration.holder.presentation.toHolderDisplayState
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
@@ -68,6 +68,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionTerminator
 import uk.gov.onelogin.sharing.orchestration.holder.session.InboundMessageClassifier
 import uk.gov.onelogin.sharing.orchestration.holder.session.InboundMessageType
+import uk.gov.onelogin.sharing.orchestration.holder.session.ProgressPresentation
 import uk.gov.onelogin.sharing.orchestration.session.SessionError
 import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
 import uk.gov.onelogin.sharing.orchestration.session.SessionFactory
@@ -105,105 +106,141 @@ class HolderOrchestrator(
     private val engagementTimer: SessionTimer = SessionTimerImpl(appCoroutineScope, logger),
     private val engagementTimingPolicy: EngagementTimingPolicy = EngagementTimingPolicy()
 ) : Orchestrator.Holder {
-    private var transportStateJob: Job? = null
-    private val consentInFlight = AtomicBoolean(false)
-    private var signingJob: Job? = null
-    private val sessionFlow = MutableStateFlow(sessionFactory.create())
-    private val currentContext: HolderSessionContext get() = sessionFlow.value.sessionContext
+    private val sessionLock = Any()
+    private val transportLock = Mutex()
+    private var activeSession: HolderSession? = null
+    private var discardResult = false
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override val holderSessionState: StateFlow<HolderSessionState> = sessionFlow.flatMapLatest {
-        it.currentState
-    }.filterNot { it is HolderSessionState.Complete.Expired }
-        .stateIn(
-            appCoroutineScope,
-            SharingStarted.Eagerly,
-            sessionFlow.value.currentState.value
-        )
-
-    private val displayState = MutableStateFlow(
-        sessionFlow.value.currentState.value.toHolderDisplayState()
-    )
+    private val displayState = MutableStateFlow(HolderDisplayState())
     override val holderDisplayState = displayState.asStateFlow()
 
-    init {
-        transportStateJob = appCoroutineScope.launch {
-            peripheralBluetoothTransport.state.collect {
-                handleMdocState(it)
-            }
-        }
-    }
-
     override fun start() {
-        if (sessionFlow.value.isComplete()) {
-            consentInFlight.set(false)
-            sessionFlow.update {
-                sessionFactory.create().also {
-                    logger.debug(
-                        logTag,
-                        recreateSessionOnStartMessage(Orchestrator.Holder.JOURNEY_NAME)
-                    )
-                }
-            }
-            displayState.value = sessionFlow.value.currentState.value.toHolderDisplayState()
-        }
-
-        if (sessionFlow.value.currentState.value !is HolderSessionState.NotStarted) {
-            logger.error(
-                logTag,
-                START_ORCHESTRATION_ERROR,
-                OrchestratorCannotStartException(
-                    START_ORCHESTRATION_ERROR,
-                    IllegalStateException("Journey already in progress")
-                )
-            )
-            return
-        }
-
-        performPreflightChecks()
-    }
-
-    private fun performPreflightChecks() {
-        try {
-            prerequisiteGate.evaluatePrerequisites(
-                Prerequisite.BLUETOOTH
-            ).also {
-                logger.debug(
-                    logTag,
-                    completedPrerequisiteChecks(
-                        journey = Orchestrator.Holder.JOURNEY_NAME,
-                        response = it
-                    )
-                )
-            }.let { prerequisiteCheck ->
-                handleStartPrerequisiteCheck(prerequisiteCheck)
-                logger.debug(logTag, START_ORCHESTRATION_SUCCESS)
-            }
-        } catch (exception: IllegalStateException) {
-            START_ORCHESTRATION_ERROR.let { logMessage ->
+        synchronized(sessionLock) {
+            if (activeSession != null) {
                 logger.error(
                     logTag,
-                    logMessage,
-                    OrchestratorCannotStartException(logMessage, exception)
+                    START_ORCHESTRATION_ERROR,
+                    OrchestratorCannotStartException(
+                        START_ORCHESTRATION_ERROR,
+                        IllegalStateException("Journey already in progress")
+                    )
                 )
+                return
+            }
+            if (holderDisplayState.value.presentation is HolderPresentation.Resolution) {
+                logger.debug(
+                    logTag,
+                    recreateSessionOnStartMessage(Orchestrator.Holder.JOURNEY_NAME)
+                )
+            }
+
+            discardResult = false
+            try {
+                startSession()
+            } catch (exception: IllegalStateException) {
+                handleStartFailure(exception)
             }
         }
     }
 
-    private fun handleStartPrerequisiteCheck(prerequisiteCheck: List<MissingPrerequisite>) {
-        if (prerequisiteCheck.isEmpty()) {
-            safeTransitionTo(HolderSessionState.ReadyToPresent)
+    override fun cancel() {
+        synchronized(sessionLock) {
+            activeSession?.cancel()
+        }
+    }
 
-            appCoroutineScope.launch {
-                peripheralBluetoothTransport.start(
-                    serviceUuid = currentContext.sessionUuid
-                )
+    override fun stop() {
+        synchronized(sessionLock) {
+            val session = activeSession
+            if (session == null) {
+                publishIdle()
+            } else {
+                discardResult = true
+                session.cancel()
+            }
+        }
+    }
+
+    override fun reset() = stop()
+
+    private fun startSession(renewing: Boolean = false) {
+        val session = sessionFactory.create()
+        session.attachWork(appCoroutineScope)
+        activeSession = session
+        val initialState = session.currentState.value
+        if (!renewing) displayState.value = initialState.toHolderDisplayState()
+        when {
+            initialState is HolderSessionState.NotStarted -> session.performPreflightChecks()
+
+            session.isComplete() -> {
+                session.work.cancel()
+                activeSession = null
             }
 
-            val qrCode = currentContext.qrCode
+            initialState !is HolderSessionState.Preflight -> session.observeTransport()
+        }
+    }
+
+    private fun handleStartFailure(exception: IllegalStateException) {
+        logger.error(
+            logTag,
+            START_ORCHESTRATION_ERROR,
+            OrchestratorCannotStartException(START_ORCHESTRATION_ERROR, exception)
+        )
+        val failure = HolderSessionState.Complete.Failed(
+            SessionError("Unable to start sharing", exception)
+        )
+        activeSession?.terminateSession(failure) ?: publishResolution(failure)
+    }
+
+    private fun resumePreflight(sessionId: UUID) {
+        synchronized(sessionLock) {
+            val session = activeSession ?: return
+            if (session.sessionContext.sessionUuid == sessionId &&
+                session.canAct() && session.currentState.value is HolderSessionState.Preflight
+            ) {
+                session.performPreflightChecks()
+            }
+        }
+    }
+
+    private fun HolderSession.performPreflightChecks() {
+        try {
+            val missing = prerequisiteGate.evaluatePrerequisites(Prerequisite.BLUETOOTH)
+            logger.debug(
+                logTag,
+                completedPrerequisiteChecks(Orchestrator.Holder.JOURNEY_NAME, missing)
+            )
+            handleStartPrerequisiteCheck(missing)
+            logger.debug(logTag, START_ORCHESTRATION_SUCCESS)
+        } catch (exception: IllegalStateException) {
+            handleStartFailure(exception)
+        }
+    }
+
+    private fun HolderSession.handleStartPrerequisiteCheck(
+        prerequisiteCheck: List<MissingPrerequisite>
+    ) {
+        if (prerequisiteCheck.isEmpty()) {
+            safeTransitionTo(HolderSessionState.ReadyToPresent)
+            observeTransport()
+            val serviceUuid = sessionContext.sessionUuid
+            work.launch {
+                try {
+                    transportLock.withLock {
+                        coroutineContext.ensureActive()
+                        peripheralBluetoothTransport.start(serviceUuid)
+                    }
+                } catch (exception: IllegalStateException) {
+                    synchronized(sessionLock) { if (canAct()) handleStartFailure(exception) }
+                }
+            }
+
+            val qrCode = sessionContext.qrCode
             if (qrCode.isNotEmpty()) {
                 safeTransitionTo(
-                    HolderSessionState.PresentingEngagement(
+                    HolderSessionState.PresentingEngagement(),
+                    HolderPresentation.Engagement(
                         EngagementPresentation(
                             qrPayload = qrCode,
                             cancelRequiresConfirmation = false
@@ -211,61 +248,61 @@ class HolderOrchestrator(
                     )
                 )
             }
-        } else {
-            val checkResponse = prerequisiteCheck[0]
-
-            when {
-                !checkResponse.isRecoverable() -> {
-                    HolderSessionState.Complete.Failed(
-                        SessionError(
-                            "Device cannot perform journey",
-                            SessionErrorReason.UnrecoverablePrerequisite(checkResponse)
-                        )
-                    )
-                }
-
-                else -> {
-                    val wasAwaitingBluetoothEnabled =
-                        (sessionFlow.value.currentState.value as? HolderSessionState.Preflight)
-                            ?.requiresBluetoothEnabled() == true
-
-                    HolderSessionState.Preflight(
-                        missingPrerequisites = prerequisiteCheck,
-                        enableBluetoothDenied = wasAwaitingBluetoothEnabled,
-                        onComplete = ::performPreflightChecks
-                    )
-                }
-            }.let(::safeTransitionTo)
-        }
-    }
-
-    override suspend fun confirmConsent() {
-        confirmConsentBehaviour()
-    }
-
-    private fun confirmConsentBehaviour() {
-        // Guard against re-entry (e.g. double taps). Because signing now suspends on the
-        // consumer's local-auth prompt, the session state remains AwaitingUserConsent until
-        // execute() completes, so the state check alone cannot prevent concurrent submissions.
-        if (!consentInFlight.compareAndSet(false, true)) {
-            logger.debug(logTag, "confirmConsent ignored: a submission is already in flight")
             return
         }
 
-        val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
-        val context = currentContext
+        val checkResponse = prerequisiteCheck.first()
+        if (!checkResponse.isRecoverable()) {
+            terminateSession(
+                HolderSessionState.Complete.Failed(
+                    SessionError(
+                        "Device cannot perform journey",
+                        SessionErrorReason.UnrecoverablePrerequisite(checkResponse)
+                    )
+                )
+            )
+            return
+        }
+
+        val sessionId = sessionContext.sessionUuid
+        val bluetoothDenied = (currentState.value as? HolderSessionState.Preflight)
+            ?.requiresBluetoothEnabled() == true
+        safeTransitionTo(
+            HolderSessionState.Preflight(prerequisiteCheck, bluetoothDenied),
+            HolderPresentation.Readiness(prerequisiteCheck, bluetoothDenied) {
+                resumePreflight(sessionId)
+            }
+        )
+    }
+
+    override suspend fun confirmConsent() {
+        synchronized(sessionLock) {
+            activeSession?.takeIf { it.canAct() }?.confirmConsentBehaviour()
+        }
+    }
+
+    override suspend fun denyConsent() {
+        synchronized(sessionLock) {
+            activeSession?.takeIf { it.canAct() }?.denyConsentBehaviour()
+        }
+    }
+
+    private fun HolderSession.confirmConsentBehaviour() {
+        if (currentState.value !is HolderSessionState.AwaitingUserConsent) return
+        if (consentInFlight) {
+            logger.debug(logTag, "confirmConsent ignored: a submission is already in flight")
+            return
+        }
+        consentInFlight = true
+
+        val state = currentState.value as? HolderSessionState.AwaitingUserConsent
+        val context = sessionContext
         try {
             assert(state is HolderSessionState.AwaitingUserConsent) {
                 "confirmConsent called in an invalid state: $state"
             }
             checkNotNull(state)
-            safeTransitionTo(
-                state.copy(
-                    presentation = state.presentation.copy(
-                        isBusy = true
-                    )
-                )
-            )
+            setConsentBusy(true)
 
             val submission = PendingConsent(
                 sessionTranscript = checkNotNull(context.sessionTranscriptBytes) {
@@ -281,26 +318,15 @@ class HolderOrchestrator(
                 skDevice = checkNotNull(context.skDevice) { "Missing skDevice" }
             )
 
-            val activeSession = sessionFlow.value
-            signingJob = appCoroutineScope.launch {
-                signAndRespond(submission, activeSession)
+            work.launch {
+                signAndRespond(submission)
             }
         } catch (e: IllegalStateException) {
-            consentInFlight.set(false)
-            state?.presentation?.let {
-                state.copy(
-                    presentation = it.copy(
-                        isBusy = true
-                    )
-                ).let(::safeTransitionTo)
-            }
-            appCoroutineScope.launch {
-                sendTerminationAndFail(e)
-            }
+            sendTerminationAndFail(e)
         }
     }
 
-    private suspend fun signAndRespond(submission: PendingConsent, activeSession: HolderSession) {
+    private suspend fun HolderSession.signAndRespond(submission: PendingConsent) {
         try {
             val document = confirmConsentUseCase.execute(
                 sessionTranscript = submission.sessionTranscript,
@@ -309,80 +335,87 @@ class HolderOrchestrator(
                 filteredIssuerSigned = submission.filteredIssuerSigned
             )
 
-            // The signing prompt can suspend for a long time. If the session was reset (replaced)
-            // or terminated/cancelled while signing was in progress, the captured document and
-            // skDevice no longer belong to the active session, so the response is discarded.
-            if (sessionFlow.value !== activeSession || activeSession.isComplete()) {
-                consentInFlight.set(false)
-                logger.debug(
-                    logTag,
-                    "Session changed during signing; discarding stale device response"
+            synchronized(sessionLock) {
+                if (!canAct() || currentState.value !is HolderSessionState.AwaitingUserConsent) {
+                    return
+                }
+                safeTransitionTo(
+                    HolderSessionState.ProcessingResponse(),
+                    HolderPresentation.Progress(ProgressPresentation.SharingDetails)
                 )
-                return
             }
-
-            safeTransitionTo(HolderSessionState.ProcessingResponse())
             sendDeviceResponse(document = document, skDevice = submission.skDevice)
         } catch (e: CredentialSigningException.Recoverable) {
-            // Neutral outcome: keep the session active on the consent screen.
-            // The user can retry, deny, or cancel.
-            val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
-            consentInFlight.set(false)
-            state?.presentation?.let {
-                state.copy(
-                    presentation = it.copy(
-                        isBusy = false
-                    )
-                ).let(::safeTransitionTo)
+            synchronized(sessionLock) {
+                if (!canAct() || currentState.value !is HolderSessionState.AwaitingUserConsent) {
+                    return
+                }
+                consentInFlight = false
+                setConsentBusy(false)
+                logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
             }
-            logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
-        } catch (e: DeviceSignatureException) {
-            handleFatalSigningFailure(e)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            handleFatalSigningFailure(
-                DeviceSignatureException(
-                    e.message ?: "Unexpected error building or sending device response",
-                    e
+            synchronized(sessionLock) {
+                if (!canAct()) return
+                handleFatalSigningFailure(
+                    e as? DeviceSignatureException ?: DeviceSignatureException(
+                        e.message ?: "Unexpected error building or sending device response",
+                        e
+                    )
                 )
-            )
+            }
         }
     }
 
-    private suspend fun sendDeviceResponse(
+    private fun HolderSession.setConsentBusy(busy: Boolean) {
+        if (currentState.value !is HolderSessionState.AwaitingUserConsent) return
+        val consent = holderDisplayState.value.presentation as? HolderPresentation.Consent ?: return
+        val updated = consent.copy(presentation = consent.presentation.copy(isBusy = busy))
+        publishPresentation(updated)
+    }
+
+    private suspend fun HolderSession.sendDeviceResponse(
         document: VerifiableDocument.WithPresentation,
         skDevice: ByteArray
     ) {
-        val context = currentContext
-        val sessionDataBytes = holderCryptoService.buildDeviceResponse(
-            documents = listOf(document),
-            skDevice = skDevice,
-            encryptCounter = context.encryptCounter
-        )
-
-        val sent = peripheralBluetoothTransport.sendMessage(
-            data = sessionDataBytes
-        )
-        sessionTimer.reset()
-
-        sessionFlow.value.updateSessionContext {
-            it.copy(encryptCounter = it.encryptCounter + 1u)
+        val sessionDataBytes = synchronized(sessionLock) {
+            if (!canAct()) return
+            holderCryptoService.buildDeviceResponse(
+                documents = listOf(document),
+                skDevice = skDevice,
+                encryptCounter = sessionContext.encryptCounter
+            )
         }
 
-        if (sent) {
-            safeTransitionTo(HolderSessionState.AwaitingVerifierResolution())
-        } else {
-            failWith(
-                message = "Failed to send DeviceResponse",
-                reason = SessionErrorReason.CannotSendMessage
-            )
+        val sent = transportLock.withLock {
+            work.coroutineContext.ensureActive()
+            peripheralBluetoothTransport.sendMessage(data = sessionDataBytes)
+        }
+
+        synchronized(sessionLock) {
+            if (!canAct()) return
+            sessionTimer.reset()
+            updateSessionContext { it.copy(encryptCounter = it.encryptCounter + 1u) }
+
+            if (sent) {
+                safeTransitionTo(
+                    HolderSessionState.AwaitingVerifierResolution(),
+                    HolderPresentation.Progress(ProgressPresentation.SharingDetails)
+                )
+            } else {
+                failWith(
+                    message = "Failed to send DeviceResponse",
+                    reason = SessionErrorReason.CannotSendMessage
+                )
+            }
         }
     }
 
-    private suspend fun handleFatalSigningFailure(exception: DeviceSignatureException) {
+    private fun HolderSession.handleFatalSigningFailure(exception: DeviceSignatureException) {
         logger.error(logTag, exception.message ?: UNKNOWN_ERROR, exception)
-        val context = currentContext
+        val context = sessionContext
         val skDevice = context.skDevice
 
         if (skDevice != null) {
@@ -409,129 +442,52 @@ class HolderOrchestrator(
         }
     }
 
-    override suspend fun denyConsent() {
-        denyConsentBehaviour()
-    }
-
-    private fun denyConsentBehaviour() {
-        val state = holderSessionState.value
-        val context = currentContext
+    private fun HolderSession.denyConsentBehaviour() {
+        if (currentState.value !is HolderSessionState.AwaitingUserConsent) return
         try {
-            check(state is HolderSessionState.AwaitingUserConsent) {
-                "denyConsent called in an invalid state: $state"
-            }
-
-            signingJob?.cancel()
-            consentInFlight.set(false)
-
-            val skDevice = checkNotNull(context.skDevice) {
-                "Missing skDevice"
-            }
-
+            val context = sessionContext
+            val skDevice = checkNotNull(context.skDevice) { "Missing skDevice" }
             val sessionDataBytes = holderCryptoService.buildErrorSessionData(
                 deviceResponseStatus = Status.OK,
                 sessionDataStatus = SessionDataStatus.SESSION_TERMINATION,
                 skDevice = skDevice,
                 encryptCounter = context.encryptCounter
             )
-
-            appCoroutineScope.launch {
-                terminateSession(
-                    finalState = HolderSessionState.Complete.Success(
-                        HolderSessionState.Complete.SuccessReason.Denied
-                    ),
-                    sessionDataToSend = sessionDataBytes
-                )
-            }
-        } catch (e: IllegalStateException) {
-            appCoroutineScope.launch {
-                sendTerminationAndFail(e)
-            }
-        }
-    }
-
-    override fun cancel() {
-        if (sessionFlow.value.isComplete()) return
-        signingJob?.cancel()
-        consentInFlight.set(false)
-        appCoroutineScope.launch {
             terminateSession(
-                finalState = HolderSessionState.Complete.Cancelled,
-                sessionDataToSend = null,
-                sendEndCommand = true
+                finalState = HolderSessionState.Complete.Success(
+                    HolderSessionState.Complete.SuccessReason.Denied
+                ),
+                sessionDataToSend = sessionDataBytes
             )
+        } catch (e: IllegalStateException) {
+            sendTerminationAndFail(e)
         }
     }
 
-    override fun reset() {
-        engagementTimer.stop()
-        signingJob?.cancel()
-        consentInFlight.set(false)
-        sessionFlow.update {
-            sessionFactory.create().also {
-                logger.debug(
-                    logTag,
-                    createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
-                )
+    private fun HolderSession.observeTransport() {
+        transportRequested = true
+        // Subscribe before starting Bluetooth and ignore the last value from the previous session.
+        work.launch(start = CoroutineStart.UNDISPATCHED) {
+            peripheralBluetoothTransport.state.drop(1).collect { state ->
+                synchronized(sessionLock) {
+                    if (canAct()) handleMdocState(state)
+                }
             }
-        }
-        displayState.value = sessionFlow.value.currentState.value.toHolderDisplayState()
-    }
-
-    private fun enterGraceWindow() {
-        val session = sessionFlow.value
-        session.updateEngagementPresentation { it.withoutQr() }
-        val state = session.currentState.value
-        if (session === sessionFlow.value && state is HolderSessionState.PresentingEngagement) {
-            displayState.value = state.toHolderDisplayState()
-        }
-        engagementTimer.start(engagementTimingPolicy.graceDelay) {
-            refreshEngagementSession()
-        }
-    }
-
-    private suspend fun refreshEngagementSession() {
-        if (sessionFlow.value.currentState.value !is HolderSessionState.PresentingEngagement) {
-            logger.debug(
-                logTag,
-                "Skipping engagement refresh: session is no longer presenting engagement"
-            )
-            return
-        }
-
-        val oldSession = sessionFlow.value
-
-        peripheralBluetoothTransport.stop(
-            sendEndCommand = false
-        )
-
-        sessionFlow.value = sessionFactory.create()
-
-        oldSession.transitionTo(HolderSessionState.Complete.Expired)
-
-        performPreflightChecks()
-    }
-
-    private fun stopAdvertising(sendEndCommand: Boolean) {
-        appCoroutineScope.launch {
-            peripheralBluetoothTransport.stop(
-                sendEndCommand = sendEndCommand
-            )
         }
     }
 
     @Suppress("LongMethod")
-    private suspend fun handleMdocState(state: PeripheralBluetoothState) {
+    private fun HolderSession.handleMdocState(state: PeripheralBluetoothState) {
         logger.debug(logTag, "state = $state")
 
-        val currentState = sessionFlow.value.currentState.value
+        val stateAtEntry = currentState.value
         when {
-            currentState.isComplete() -> "Session already complete, ignoring BLE state"
+            stateAtEntry.isComplete() -> "Session already complete, ignoring BLE state"
 
-            currentState is HolderSessionState.SendingTermination ->
+            stateAtEntry is HolderSessionState.SendingTermination ->
                 "Session complete or terminating, ignoring BLE state"
 
-            currentState is HolderSessionState.NotStarted ->
+            stateAtEntry is HolderSessionState.NotStarted ->
                 "Session not started, ignoring BLE state"
 
             else -> null
@@ -542,22 +498,23 @@ class HolderOrchestrator(
 
         when (state) {
             is PeripheralBluetoothState.Connected -> {
-                sessionTimer.start(INACTIVITY_TIMEOUT) { cancel() }
-
-                safeTransitionTo(HolderSessionState.ProcessingEstablishment())
-                appCoroutineScope.launch {
-                    peripheralBluetoothTransport.stopAdvertising()
+                sessionTimer.start(INACTIVITY_TIMEOUT) {
+                    synchronized(sessionLock) { if (canAct()) cancel() }
                 }
+
+                safeTransitionTo(
+                    HolderSessionState.ProcessingEstablishment(),
+                    HolderPresentation.Progress(ProgressPresentation.GettingDetails)
+                )
+                work.launch { stopEngagementAdvertising() }
                 logger.debug(logTag, "Mdoc - Connected: ${state.address}")
             }
 
             is PeripheralBluetoothState.Disconnected -> {
                 if (state.isSessionEnd) {
                     logger.debug(logTag, "BLE session terminated successfully via GATT End command")
-                    stopAdvertising(sendEndCommand = false)
-                } else {
-                    handleConnectionLoss(state.address)
                 }
+                handleConnectionLoss(state.address, isGattEnd = state.isSessionEnd)
             }
 
             is PeripheralBluetoothState.Error -> {
@@ -577,7 +534,27 @@ class HolderOrchestrator(
         }
     }
 
-    private fun handleMessageReceived(message: ByteArray) {
+    private suspend fun HolderSession.stopEngagementAdvertising() {
+        try {
+            transportLock.withLock {
+                work.coroutineContext.ensureActive()
+                peripheralBluetoothTransport.stopAdvertising()
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (@Suppress("TooGenericExceptionCaught") exception: Exception) {
+            synchronized(sessionLock) {
+                if (canAct()) {
+                    failWith(
+                        message = "Unable to stop engagement advertising",
+                        reason = SessionErrorReason.InvalidBluetoothState(exception)
+                    )
+                }
+            }
+        }
+    }
+
+    private fun HolderSession.handleMessageReceived(message: ByteArray) {
         sessionTimer.reset()
         when (val type = inboundMessageClassifier.getMessageType(message)) {
             is InboundMessageType.SessionEstablishment ->
@@ -588,7 +565,7 @@ class HolderOrchestrator(
 
             is InboundMessageType.Unknown -> {
                 logger.error(logTag, UNRECOGNISED_MESSAGE, LoggerException(UNRECOGNISED_MESSAGE))
-                appCoroutineScope.launch {
+                work.launch {
                     sendTerminationAndFail(
                         IllegalStateException(UNRECOGNISED_MESSAGE)
                     )
@@ -597,40 +574,29 @@ class HolderOrchestrator(
         }
     }
 
-    private fun handleSessionEnded(state: PeripheralBluetoothState.Ended) {
-        if (state.status == SessionEndStates.SUCCESS) {
-            logger.debug(logTag, "Mdoc - Ending session")
-        } else {
-            val message = "Mdoc - Error while ending session: ${state.status}"
-            logger.error(logTag, message, LoggerException(message))
-        }
-
-        handleConnectionLoss(isGattEnd = true)
-    }
-
     @Suppress("LongMethod", "NestedBlockDepth")
-    private fun handleSessionEstablishment(message: ByteArray) {
+    private fun HolderSession.handleSessionEstablishment(message: ByteArray) {
         val keypair = validateSessionEstablishmentPreconditions() ?: return
 
         try {
             val deviceRequest = decryptDeviceRequestUseCase.execute(
                 sessionEstablishmentBytes = message,
-                engagement = currentContext.engagement,
+                engagement = sessionContext.engagement,
                 holderPrivateKey = keypair,
-                decryptCounter = currentContext.decryptCounter,
+                decryptCounter = sessionContext.decryptCounter,
                 onDeriveSkDevice = { skDevice ->
-                    sessionFlow.value.updateSessionContext {
+                    updateSessionContext {
                         it.copy(skDevice = skDevice)
                     }
                 },
                 onDeriveSessionTranscript = { transcript ->
-                    sessionFlow.value.updateSessionContext {
+                    updateSessionContext {
                         it.copy(sessionTranscriptBytes = transcript)
                     }
                 }
             )
 
-            sessionFlow.value.updateSessionContext {
+            updateSessionContext {
                 it.copy(decryptCounter = it.decryptCounter + 1u)
             }
 
@@ -641,7 +607,7 @@ class HolderOrchestrator(
                 // the existing behaviour. Temporarily populate authenticatedReaderRequest with
                 // dummy privacy-policy and organisation name.
                 logger.debug(logTag, "Cert list is empty")
-                sessionFlow.value.updateSessionContext {
+                updateSessionContext {
                     it.copy(
                         authenticatedReaderRequest = authenticatedReaderRequestFactory.create(
                             deviceRequest.docRequests.first()
@@ -649,7 +615,7 @@ class HolderOrchestrator(
                     )
                 }
 
-                sessionFlow.value.sessionContext.authenticatedReaderRequest?.let {
+                sessionContext.authenticatedReaderRequest?.let {
                     logger.debug(logTag, "privacy policy = ${it.privacyPolicyUrl}")
                     logger.debug(logTag, "organisation name = ${it.readerOrganizationName}")
                 }
@@ -660,36 +626,36 @@ class HolderOrchestrator(
                         PORTRAIT_POLICY_VIOLATION,
                         IllegalArgumentException(PORTRAIT_POLICY_VIOLATION)
                     )
-                    appCoroutineScope.launch {
+                    work.launch {
                         handlePolicyViolation()
                     }
                     return
                 }
 
                 val requestedDocType = deviceRequest.docRequests.first().itemsRequest.docType
-                appCoroutineScope.launch {
+                work.launch {
                     requestAndValidateCredential(requestedDocType, deviceRequest)
                 }
             } else {
-                appCoroutineScope.launch {
+                work.launch {
                     processReaderAuthenticationAndCredentials(deviceRequest)
                 }
                 return
             }
         } catch (e: ReaderAuthenticationFailure) {
-            appCoroutineScope.launch {
+            work.launch {
                 handleReaderAuthFailure(e)
             }
         } catch (e: DeviceRequestValidationException) {
-            appCoroutineScope.launch {
+            work.launch {
                 handleDeviceRequestValidationFailure(e)
             }
         } catch (e: DeviceRequestDecodingException) {
-            appCoroutineScope.launch {
+            work.launch {
                 handleDeviceRequestFailure(e)
             }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            appCoroutineScope.launch {
+            work.launch {
                 sendTerminationAndFail(e)
             }
         }
@@ -699,29 +665,29 @@ class HolderOrchestrator(
      * Validates that the session is in the correct state and has a valid keypair.
      * Returns the [ECPrivateKey] if preconditions are met, or `null` if termination was triggered.
      */
-    private fun validateSessionEstablishmentPreconditions(): ECPrivateKey? {
-        val currentState = holderSessionState.value
+    private fun HolderSession.validateSessionEstablishmentPreconditions(): ECPrivateKey? {
+        val stateAtEntry = currentState.value
 
-        if (currentState !is HolderSessionState.ProcessingEstablishment) {
-            val message = "Sequencing violation: message received in state $currentState"
+        if (stateAtEntry !is HolderSessionState.ProcessingEstablishment) {
+            val message = "Sequencing violation: message received in state $stateAtEntry"
             logger.error(
                 logTag,
                 message,
                 IllegalStateException(message)
             )
-            appCoroutineScope.launch {
+            work.launch {
                 sendTerminationAndFail(
                     IllegalStateException(
-                        "Sequencing violation: message received in state $currentState"
+                        "Sequencing violation: message received in state $stateAtEntry"
                     )
                 )
             }
             return null
         }
 
-        return (currentContext.keyPair?.private as? ECPrivateKey).also { keypair ->
+        return (sessionContext.keyPair?.private as? ECPrivateKey).also { keypair ->
             if (keypair == null) {
-                appCoroutineScope.launch {
+                work.launch {
                     sendTerminationAndFail(
                         IllegalStateException("Invalid or missing keypair")
                     )
@@ -730,7 +696,7 @@ class HolderOrchestrator(
         }
     }
 
-    private suspend fun requestAndValidateCredential(
+    private suspend fun HolderSession.requestAndValidateCredential(
         requestedDocType: String,
         deviceRequest: DeviceRequest
     ) {
@@ -740,38 +706,39 @@ class HolderOrchestrator(
                 deviceRequest
             )
 
-            sessionFlow.value.updateSessionContext {
-                it.copy(
-                    validatedCredential = result.validatedCredential,
-                    filteredIssuerSigned = result.filteredIssuerSigned
+            synchronized(sessionLock) {
+                if (!canAct() ||
+                    currentState.value !is HolderSessionState.ProcessingEstablishment
+                ) {
+                    return
+                }
+                updateSessionContext {
+                    it.copy(
+                        validatedCredential = result.validatedCredential,
+                        filteredIssuerSigned = result.filteredIssuerSigned
+                    )
+                }
+
+                val authenticatedReaderRequest =
+                    checkNotNull(sessionContext.authenticatedReaderRequest)
+                val presentation = ConsentPresentationFactory.create(
+                    matchedAttributes = result.matchedAttributes,
+                    authenticatedReaderRequest = authenticatedReaderRequest
+                )
+                logger.debug(logTag, CredentialRequestHandlerImpl.LOG_DOCTYPE_MATCH)
+                safeTransitionTo(
+                    HolderSessionState.AwaitingUserConsent(request = deviceRequest),
+                    HolderPresentation.Consent(presentation)
                 )
             }
-
-            val authenticatedReaderRequest = currentContext.authenticatedReaderRequest
-                ?: error(
-                    "AuthenticatedReaderRequest must be present before building the consent screen"
-                )
-
-            val presentation = ConsentPresentationFactory.create(
-                matchedAttributes = result.matchedAttributes,
-                authenticatedReaderRequest = authenticatedReaderRequest
-            )
-
-            logger.debug(logTag, CredentialRequestHandlerImpl.LOG_DOCTYPE_MATCH)
-            safeTransitionTo(
-                HolderSessionState.AwaitingUserConsent(
-                    request = deviceRequest,
-                    presentation = presentation
-                )
-            )
         } catch (e: CredentialRequestException) {
             handleNoMatchTermination(e)
         }
     }
 
-    private suspend fun handleNoMatchTermination(exception: Exception) {
+    private suspend fun HolderSession.handleNoMatchTermination(exception: Exception) {
         logger.error(logTag, exception.message ?: UNKNOWN_ERROR, exception)
-        val context = currentContext
+        val context = sessionContext
         val skDevice = context.skDevice
 
         if (skDevice != null) {
@@ -810,9 +777,11 @@ class HolderOrchestrator(
         }
     }
 
-    private suspend fun handleDeviceRequestFailure(exception: DeviceRequestDecodingException) {
+    private suspend fun HolderSession.handleDeviceRequestFailure(
+        exception: DeviceRequestDecodingException
+    ) {
         logger.error(logTag, exception.message ?: UNKNOWN_ERROR, exception)
-        val context = currentContext
+        val context = sessionContext
         val skDevice = checkNotNull(context.skDevice) {
             "skDevice must be derived before handling DeviceRequest failure"
         }
@@ -832,11 +801,11 @@ class HolderOrchestrator(
         )
     }
 
-    private suspend fun handleDeviceRequestValidationFailure(
+    private suspend fun HolderSession.handleDeviceRequestValidationFailure(
         exception: DeviceRequestValidationException
     ) {
         logger.error(logTag, exception.message ?: UNKNOWN_ERROR, exception)
-        val context = currentContext
+        val context = sessionContext
         val skDevice = checkNotNull(context.skDevice) {
             "skDevice must be derived before handling DeviceRequest validation failure"
         }
@@ -856,8 +825,8 @@ class HolderOrchestrator(
         )
     }
 
-    private suspend fun handlePolicyViolation() {
-        val context = currentContext
+    private suspend fun HolderSession.handlePolicyViolation() {
+        val context = sessionContext
         val skDevice = checkNotNull(context.skDevice) {
             "skDevice must be derived before handling policy violation"
         }
@@ -880,9 +849,11 @@ class HolderOrchestrator(
         )
     }
 
-    private suspend fun handleReaderAuthFailure(failure: ReaderAuthenticationFailure) {
+    private suspend fun HolderSession.handleReaderAuthFailure(
+        failure: ReaderAuthenticationFailure
+    ) {
         logger.error(logTag, "Reader Authentication Failed: ${failure.reason}", failure)
-        val context = currentContext
+        val context = sessionContext
         val skDevice = checkNotNull(context.skDevice) {
             "skDevice must be derived before handling reader authentication failure"
         }
@@ -905,8 +876,10 @@ class HolderOrchestrator(
         )
     }
 
-    private suspend fun processReaderAuthenticationAndCredentials(deviceRequest: DeviceRequest) {
-        val transcript = checkNotNull(currentContext.sessionTranscriptBytes) {
+    private suspend fun HolderSession.processReaderAuthenticationAndCredentials(
+        deviceRequest: DeviceRequest
+    ) {
+        val transcript = checkNotNull(sessionContext.sessionTranscriptBytes) {
             "Missing session transcript"
         }
 
@@ -936,7 +909,7 @@ class HolderOrchestrator(
         }
     }
 
-    private suspend fun evaluateCandidate(
+    private suspend fun HolderSession.evaluateCandidate(
         candidate: DocRequest,
         version: String,
         transcript: ByteArray
@@ -951,7 +924,7 @@ class HolderOrchestrator(
                 deviceRequest = candidateDeviceRequest,
                 sessionTranscriptBytes = transcript,
                 supportedDocumentTypes = listOf(DocumentType.Mdl.value),
-                trustedReaderCertificates = currentContext.trustedReaderCertificates
+                trustedReaderCertificates = sessionContext.trustedReaderCertificates
             )
 
             when (outcome) {
@@ -973,8 +946,11 @@ class HolderOrchestrator(
                         return exception
                     }
 
-                    sessionFlow.value.updateSessionContext {
-                        it.copy(authenticatedReaderRequest = authReq)
+                    synchronized(sessionLock) {
+                        if (!canAct()) return null
+                        updateSessionContext {
+                            it.copy(authenticatedReaderRequest = authReq)
+                        }
                     }
 
                     val requestedDocType = authReq.docRequest.itemsRequest.docType
@@ -1000,7 +976,18 @@ class HolderOrchestrator(
         }
     }
 
-    private suspend fun sendTerminationAndFail(exception: Exception) {
+    private fun deviceRequestContainsPortrait(deviceRequest: DeviceRequest): Boolean =
+        deviceRequest.docRequests.any { docRequest ->
+            docRequestContainsPortrait(docRequest)
+        }
+
+    private fun docRequestContainsPortrait(docRequest: DocRequest): Boolean =
+        docRequest.itemsRequest.nameSpaces.any { (namespace, elements) ->
+            namespace == DocumentType.Mdl.NAMESPACE &&
+                elements.containsKey(MdlAttribute.Portrait.value)
+        }
+
+    private fun HolderSession.sendTerminationAndFail(exception: Exception) {
         logger.error(logTag, exception.message ?: UNKNOWN_ERROR, exception)
         val sessionDataBytes = holderCryptoService.buildTerminationSessionData(
             SessionDataStatus.SESSION_TERMINATION
@@ -1014,116 +1001,124 @@ class HolderOrchestrator(
         )
     }
 
-    private fun failWith(message: String, reason: SessionErrorReason) {
+    private fun HolderSession.failWith(
+        message: String,
+        reason: SessionErrorReason,
+        sendEndCommand: Boolean = true
+    ) {
         logger.warning(logTag, message)
-        appCoroutineScope.launch {
-            terminateSession(
-                finalState = HolderSessionState.Complete.Failed(
-                    SessionError(message = message, reason = reason)
-                ),
-                sendEndCommand = true
+        terminateSession(
+            finalState = HolderSessionState.Complete.Failed(
+                SessionError(message = message, reason = reason)
+            ),
+            sendEndCommand = sendEndCommand
+        )
+    }
+
+    private fun HolderSession.safeTransitionTo(
+        state: HolderSessionState,
+        presentation: HolderPresentation? = null
+    ) {
+        if (currentState.value == state) {
+            if (presentation != null) publishPresentation(presentation)
+            return
+        }
+        try {
+            transitionTo(state)
+            if (ending == null) {
+                if (state is HolderSessionState.PresentingEngagement) {
+                    engagementTimer.start(engagementTimingPolicy.qrVisibleDuration) {
+                        enterGraceWindow()
+                    }
+                } else {
+                    engagementTimer.stop()
+                }
+            }
+            if (presentation != null) {
+                publishPresentation(presentation)
+            }
+            logger.debug(logTag, "$TRANSITION_SUCCESSFUL_TO_STATE $state")
+        } catch (exception: IllegalStateException) {
+            logger.error(
+                logTag,
+                CANNOT_TRANSITION_TO_STATE.format(currentState.value, state),
+                exception
             )
         }
     }
 
-    private fun safeTransitionTo(
-        state: HolderSessionState,
-        logMessage: String = CANNOT_TRANSITION_TO_STATE.format(
-            sessionFlow.value.currentState.value,
-            state
-        ),
-        exceptionWrapper: ((String, Throwable) -> Exception)? = null
-    ) {
-        if (sessionFlow.value.currentState.value == state) {
-            return
-        }
-
-        try {
-            sessionFlow.value.transitionTo(state)
-            if (state is HolderSessionState.PresentingEngagement) {
-                engagementTimer.start(engagementTimingPolicy.qrVisibleDuration) {
-                    enterGraceWindow()
-                }
-            } else {
-                engagementTimer.stop()
+    private fun HolderSession.enterGraceWindow() {
+        synchronized(sessionLock) {
+            if (!canAct() || currentState.value !is HolderSessionState.PresentingEngagement) return
+            val engagement = holderDisplayState.value.presentation as? HolderPresentation.Engagement
+                ?: return
+            publishPresentation(
+                engagement.copy(presentation = engagement.presentation.withoutQr())
+            )
+            engagementTimer.start(engagementTimingPolicy.graceDelay) {
+                refreshEngagementSession()
             }
-            if (state.isComplete()) {
-                sessionTimer.stop()
-            }
-            when (state) {
-                // QR renewal keeps the engagement screen while the replacement starts.
-                HolderSessionState.ReadyToPresent -> Unit
-
-                HolderSessionState.SendingTermination -> displayState.update {
-                    it.copy(cancellation = HolderCancellation.Blocked)
-                }
-
-                else -> displayState.value = state.toHolderDisplayState()
-            }
-            logger.debug(logTag, "$TRANSITION_SUCCESSFUL_TO_STATE $state")
-        } catch (exception: IllegalStateException) {
-            val loggedException = exceptionWrapper?.invoke(logMessage, exception) ?: exception
-            logger.error(logTag, logMessage, loggedException)
         }
     }
 
-    private fun handlePeerTermination(status: SessionDataStatus) {
-        val currentState = holderSessionState.value
-        logger.debug(logTag, "Peer termination received (status: $status) in state: $currentState")
+    private fun HolderSession.refreshEngagementSession() {
+        synchronized(sessionLock) {
+            if (!canAct() || currentState.value !is HolderSessionState.PresentingEngagement) return
+            terminateSession(HolderSessionState.Complete.Expired)
+        }
+    }
 
-        when (currentState) {
-            is HolderSessionState.AwaitingVerifierResolution -> {
-                if (status == SessionDataStatus.SESSION_TERMINATION) {
-                    safeTransitionTo(HolderSessionState.Complete.Success())
-                } else {
-                    safeTransitionTo(
-                        HolderSessionState.Complete.Failed(
-                            SessionError(
-                                message = "Status error: unexpected status ${status.code}",
-                                reason = SessionErrorReason.StatusError(status.code)
-                            )
-                        )
-                    )
-                }
-                logger.debug(logTag, STOPPING_BLE_ADVERTISING)
-                stopAdvertising(sendEndCommand = false)
-                logger.debug(logTag, "Holder session terminated")
-            }
-
-            else -> {
-                logger.debug(logTag, STOPPING_BLE_ADVERTISING)
-                stopAdvertising(sendEndCommand = false)
-                safeTransitionTo(
-                    HolderSessionState.Complete.Failed(
-                        SessionError(
-                            message = "Peer terminated session (status: $status)",
-                            reason = SessionErrorReason.PeerTermination
-                        )
+    private fun HolderSession.handlePeerTermination(status: SessionDataStatus) {
+        logger.debug(
+            logTag,
+            "Peer termination received (status: $status) in state ${currentState.value}"
+        )
+        if (currentState.value is HolderSessionState.AwaitingVerifierResolution) {
+            val outcome = if (status == SessionDataStatus.SESSION_TERMINATION) {
+                HolderSessionState.Complete.Success()
+            } else {
+                HolderSessionState.Complete.Failed(
+                    SessionError(
+                        message = "Status error: unexpected status ${status.code}",
+                        reason = SessionErrorReason.StatusError(status.code)
                     )
                 )
             }
+            terminateSession(outcome)
+        } else {
+            terminateSession(
+                HolderSessionState.Complete.Failed(
+                    SessionError(
+                        message = "Peer terminated session (status: $status)",
+                        reason = SessionErrorReason.PeerTermination
+                    )
+                )
+            )
         }
     }
 
-    private fun deviceRequestContainsPortrait(deviceRequest: DeviceRequest): Boolean =
-        deviceRequest.docRequests.any { docRequest ->
-            docRequestContainsPortrait(docRequest)
+    private fun HolderSession.handleSessionEnded(state: PeripheralBluetoothState.Ended) {
+        if (state.status == SessionEndStates.SUCCESS) {
+            logger.debug(logTag, "Mdoc - Ending session")
+        } else {
+            val message = "Mdoc - Error while ending session: ${state.status}"
+            logger.error(logTag, message, LoggerException(message))
         }
 
-    private fun docRequestContainsPortrait(docRequest: DocRequest): Boolean =
-        docRequest.itemsRequest.nameSpaces.any { (namespace, elements) ->
-            namespace == DocumentType.Mdl.NAMESPACE &&
-                elements.containsKey(MdlAttribute.Portrait.value)
-        }
+        handleConnectionLoss(isGattEnd = true)
+    }
 
-    private fun handleConnectionLoss(address: String? = null, isGattEnd: Boolean = false) {
-        val currentState = holderSessionState.value
+    private fun HolderSession.handleConnectionLoss(
+        address: String? = null,
+        isGattEnd: Boolean = false
+    ) {
+        val stateAtEntry = currentState.value
 
-        if (currentState.isComplete() || currentState is HolderSessionState.SendingTermination) {
+        if (stateAtEntry.isComplete() || stateAtEntry is HolderSessionState.SendingTermination) {
             return
         }
 
-        when (currentState) {
+        when (stateAtEntry) {
             is HolderSessionState.ReadyToPresent,
             is HolderSessionState.PresentingEngagement -> {
                 val finalState = if (isGattEnd) {
@@ -1143,7 +1138,7 @@ class HolderOrchestrator(
                         )
                     )
                 }
-                appCoroutineScope.launch { terminateSession(finalState) }
+                terminateSession(finalState)
             }
 
             is HolderSessionState.ProcessingEstablishment,
@@ -1158,50 +1153,140 @@ class HolderOrchestrator(
                             "Bluetooth disconnected unexpectedly",
                             IllegalStateException(message)
                         )
-                    )
+                    ),
+                    sendEndCommand = false
                 )
             }
 
             is HolderSessionState.AwaitingVerifierResolution -> {
-                appCoroutineScope.launch {
-                    terminateSession(finalState = HolderSessionState.Complete.Success())
-                }
+                terminateSession(HolderSessionState.Complete.Success())
             }
 
             else -> {
-                appCoroutineScope.launch {
-                    terminateSession(finalState = HolderSessionState.Complete.Cancelled)
-                }
+                terminateSession(HolderSessionState.Complete.Cancelled)
             }
         }
     }
 
-    private suspend fun terminateSession(
-        finalState: HolderSessionState,
+    private fun HolderSession.cancel() {
+        if (ending == HolderSessionState.Complete.Expired) {
+            ending = HolderSessionState.Complete.Cancelled
+            blockDisplayActions()
+        } else {
+            terminateSession(HolderSessionState.Complete.Cancelled, sendEndCommand = true)
+        }
+    }
+
+    private fun HolderSession.terminateSession(
+        finalState: HolderSessionState.Complete,
         sessionDataToSend: ByteArray? = null,
         sendEndCommand: Boolean = false
     ) {
-        val context = currentContext
-        safeTransitionTo(HolderSessionState.SendingTermination)
+        synchronized(sessionLock) {
+            if (!canAct()) return
+            ending = finalState
+            if (finalState != HolderSessionState.Complete.Expired) blockDisplayActions()
+            if (transportRequested && (sessionDataToSend != null || sendEndCommand)) {
+                safeTransitionTo(HolderSessionState.SendingTermination)
+            }
+            engagementTimer.stop()
+            sessionTimer.stop()
+            work.cancel()
 
-        var sent = sessionDataToSend == null
-        if (sessionDataToSend != null) {
-            sent = peripheralBluetoothTransport.sendMessage(
-                data = sessionDataToSend
-            )
-            sessionTimer.reset()
+            // The caller can be a Session job, which has just been cancelled.
+            appCoroutineScope.launch {
+                val cleanupFailure = if (transportRequested) {
+                    closeTransport(sessionDataToSend, sendEndCommand)
+                } else {
+                    null
+                }
+                finishSession(this@terminateSession, cleanupFailure)
+            }
         }
-
-        if (sent && sessionDataToSend != null) {
-            holderSessionTerminator.terminate()
-        } else if (sendEndCommand) {
-            holderSessionTerminator.terminate()
-        } else {
-            stopAdvertising(sendEndCommand = false)
-        }
-
-        safeTransitionTo(finalState)
     }
+
+    private suspend fun closeTransport(
+        sessionDataToSend: ByteArray?,
+        sendEndCommand: Boolean
+    ): HolderSessionState.Complete.Failed? = transportLock.withLock {
+        try {
+            val sent = sessionDataToSend != null && sendTerminationData(sessionDataToSend)
+            if (sent || sendEndCommand) {
+                holderSessionTerminator.terminate()
+            } else {
+                peripheralBluetoothTransport.stop(sendEndCommand = false)
+            }
+            null
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (@Suppress("TooGenericExceptionCaught") exception: Exception) {
+            logger.error(logTag, "Unable to stop Holder Bluetooth transport", exception)
+            HolderSessionState.Complete.Failed(
+                SessionError(
+                    "Unable to stop sharing",
+                    SessionErrorReason.InvalidBluetoothState(exception)
+                )
+            )
+        }
+    }
+
+    private suspend fun sendTerminationData(data: ByteArray): Boolean = try {
+        peripheralBluetoothTransport.sendMessage(data = data)
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (@Suppress("TooGenericExceptionCaught") exception: Exception) {
+        logger.error(logTag, "Unable to send Holder termination data", exception)
+        peripheralBluetoothTransport.stop(sendEndCommand = false)
+        throw exception
+    }
+
+    private fun finishSession(
+        session: HolderSession,
+        cleanupFailure: HolderSessionState.Complete.Failed?
+    ) {
+        synchronized(sessionLock) {
+            if (activeSession !== session) return
+            val finalState = cleanupFailure ?: checkNotNull(session.ending)
+            session.safeTransitionTo(finalState)
+            session.updateSessionContext {
+                HolderSessionContext(it.sessionUuid, keyPair = null, engagement = "", qrCode = "")
+            }
+            activeSession = null
+
+            when {
+                discardResult -> publishIdle()
+
+                finalState is HolderSessionState.Complete.Expired -> {
+                    try {
+                        startSession(renewing = true)
+                    } catch (exception: IllegalStateException) {
+                        handleStartFailure(exception)
+                    }
+                }
+
+                else -> publishResolution(finalState)
+            }
+        }
+    }
+
+    private fun publishPresentation(presentation: HolderPresentation) {
+        displayState.value = presentation.displayState()
+    }
+
+    private fun publishResolution(outcome: HolderSessionState.Complete) {
+        displayState.value = outcome.toHolderDisplayState()
+    }
+
+    private fun blockDisplayActions() {
+        displayState.value = displayState.value.copy(cancellation = HolderCancellation.Blocked)
+    }
+
+    private fun publishIdle() {
+        displayState.value = HolderDisplayState()
+    }
+
+    private fun HolderSession.canAct(): Boolean =
+        activeSession === this && ending == null && !isComplete()
 
     /**
      * The validated inputs required to sign and build a device response, captured up front from
@@ -1223,7 +1308,6 @@ class HolderOrchestrator(
             "Policy violation: DeviceRequest does not request portrait attribute"
         const val UNRECOGNISED_MESSAGE =
             "Sequencing violation: inbound message is not a recognised type"
-        const val STOPPING_BLE_ADVERTISING = "Stopping BLE advertising"
         const val SIGNING_CANCELLED =
             "Local authentication cancelled during signing; remaining on consent screen."
         const val SIGNING_FAILED = "Unable to sign the credential"

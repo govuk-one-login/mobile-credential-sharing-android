@@ -29,10 +29,11 @@ class FakeOrchestrator(
     Orchestrator.Verifier,
     Resettable {
 
-    override val holderSessionState: StateFlow<HolderSessionState> = initialHolderState
     override val holderDisplayState: StateFlow<HolderDisplayState> =
         displayState ?: initialHolderState.asFixtureDisplayState()
     override val verifierSessionState: StateFlow<VerifierSessionState> = initialVerifierState
+    var holderStopCount: Int = 0
+        private set
 
     override suspend fun processQrCode(qrCode: String?) {
         when (val result = parser.parse(qrCode)) {
@@ -61,6 +62,11 @@ class FakeOrchestrator(
 
     override fun cancel() {
         cancelCount++
+    }
+
+    override fun stop() {
+        holderStopCount++
+        initialHolderState.value = HolderSessionState.NotStarted
     }
 
     override suspend fun confirmConsent() {

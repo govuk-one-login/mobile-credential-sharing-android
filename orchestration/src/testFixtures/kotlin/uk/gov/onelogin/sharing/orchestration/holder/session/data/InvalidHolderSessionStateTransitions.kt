@@ -32,8 +32,7 @@ class InvalidHolderSessionStateTransitions : TestParametersValuesProvider() {
             HolderSessionState.ProcessingResponse(),
             HolderSessionState.AwaitingVerifierResolution(),
             HolderSessionState.SendingTermination,
-            HolderSessionStateStubs.successStub,
-            HolderSessionStateStubs.userCancellation
+            HolderSessionStateStubs.successStub
         ).map {
             HolderSessionState.NotStarted to it
         }

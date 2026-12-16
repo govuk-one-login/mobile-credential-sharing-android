@@ -4,7 +4,6 @@ import org.hamcrest.Description
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.TypeSafeMatcher
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierSessionState
 
 object FakeOrchestratorMatchers {
@@ -29,15 +28,6 @@ object FakeOrchestratorMatchers {
             it?.denyConsentCount
         }
 
-    fun hasHolderSessionState(expected: HolderSessionState) =
-        hasHolderSessionState(equalTo(expected))
-
-    fun hasHolderSessionState(
-        matcher: Matcher<in HolderSessionState>
-    ): Matcher<in FakeOrchestrator> = FakeOrchestratorMatcher(matcher) {
-        it?.holderSessionState?.value
-    }
-
     fun hasResetCount(expected: Int) = hasResetCount(equalTo(expected))
 
     fun hasResetCount(matcher: Matcher<in Int>): Matcher<in FakeOrchestrator> =
@@ -52,7 +42,7 @@ object FakeOrchestratorMatchers {
             it?.startCount
         }
 
-    fun hasVerifierSessionState(expected: HolderSessionState) =
+    fun hasVerifierSessionState(expected: VerifierSessionState) =
         hasVerifierSessionState(equalTo(expected))
 
     fun hasVerifierSessionState(

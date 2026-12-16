@@ -11,8 +11,6 @@ import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gov.logging.api.v3.MemorisedLogger
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.hiddenEngagementPresentationStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.CompleteHolderSessionStates
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.HolderSessionContextStub.holderSessionContextStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.InvalidHolderSessionStateTransitions
@@ -106,59 +104,6 @@ class HolderSessionImplTest {
         assert(
             "Transitioned from '${initial::class.java.simpleName}' to " +
                 "'${transition::class.java.simpleName}'" in logger
-        )
-    }
-
-    @Test
-    fun `updateEngagementPresentation hides the QR in place without a validated transition`() =
-        runTest {
-            initialState = HolderSessionState.PresentingEngagement(
-                engagementPresentationStub.copy(qrPayload = "qr")
-            )
-
-            Assert.assertFalse(
-                HolderSessionState.PresentingEngagement::class in session.getAvailableTransitions()
-            )
-
-            session.updateEngagementPresentation { it.withoutQr() }
-
-            MatcherAssert.assertThat(
-                session,
-                StateContainerMatchers.hasCurrentState(
-                    HolderSessionState.PresentingEngagement(
-                        EngagementPresentation(qrPayload = null, cancelRequiresConfirmation = false)
-                    )
-                )
-            )
-        }
-
-    @Test
-    fun `updateEngagementPresentation is a no-op when the presentation matches`() = runTest {
-        val state = HolderSessionState.PresentingEngagement(
-            hiddenEngagementPresentationStub
-        )
-        initialState = state
-
-        session.updateEngagementPresentation { it.withoutQr() }
-
-        MatcherAssert.assertThat(
-            session,
-            StateContainerMatchers.hasCurrentState(state)
-        )
-    }
-
-    @Test
-    fun `updateEngagementPresentation is a no-op outside PresentingEngagement`(
-        @TestParameter(valuesProvider = CompleteHolderSessionStates::class)
-        state: HolderSessionState
-    ) = runTest {
-        initialState = state
-
-        session.updateEngagementPresentation { it.withoutQr() }
-
-        MatcherAssert.assertThat(
-            session,
-            StateContainerMatchers.hasCurrentState(state)
         )
     }
 }

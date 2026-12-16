@@ -1,6 +1,9 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -31,24 +34,21 @@ class HolderSessionImpl(
     override val sessionContext: HolderSessionContext
         get() = _sessionContext
 
-    override fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext) {
-        _sessionContext = update(_sessionContext)
+    private var sessionWork: CoroutineScope? = null
+    override val work: CoroutineScope
+        get() = checkNotNull(sessionWork)
+    override var ending: HolderSessionState.Complete? = null
+    override var transportRequested: Boolean = false
+    override var consentInFlight: Boolean = false
+
+    override fun attachWork(parent: CoroutineScope) {
+        check(sessionWork == null) { "Holder Session already owns a work scope" }
+        val parentContext = parent.coroutineContext
+        sessionWork = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
     }
 
-    override fun updateEngagementPresentation(
-        transform: (EngagementPresentation) -> EngagementPresentation
-    ) {
-        val current = currentState.value as? HolderSessionState.PresentingEngagement ?: return
-        val updated = transform(current.presentation)
-        if (updated != current.presentation) {
-            logger.debug(
-                logTag,
-                "Updating engagement presentation in place (no transition): " +
-                    "qrVisible=${updated.qrPayload != null}, " +
-                    "cancelRequiresConfirmation=${updated.cancelRequiresConfirmation}"
-            )
-            update(current.copy(presentation = updated))
-        }
+    override fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext) {
+        _sessionContext = update(_sessionContext)
     }
 
     override val currentState: StateFlow<HolderSessionState> = internalState

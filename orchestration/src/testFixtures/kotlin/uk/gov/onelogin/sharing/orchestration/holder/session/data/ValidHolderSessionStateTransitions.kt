@@ -26,6 +26,7 @@ class ValidHolderSessionStateTransitions : TestParametersValuesProvider() {
         private val notStartedTransitions = listOf(
             "Holder session begins initialising" to preflightEmptyPermissions,
             "Holder session meets all prerequisites" to HolderSessionState.ReadyToPresent,
+            "User cancels before startup completes" to userCancellation,
             "Incapable device fails prerequisite checks" to userJourneyFailure
         ).map { (testName, transition) ->
             Triple(

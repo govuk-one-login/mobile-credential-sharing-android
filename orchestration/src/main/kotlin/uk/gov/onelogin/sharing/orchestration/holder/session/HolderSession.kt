@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import kotlinx.coroutines.CoroutineScope
 import uk.gov.onelogin.sharing.core.Completable
 import uk.gov.onelogin.sharing.orchestration.session.StateContainer
 
@@ -12,20 +13,13 @@ interface HolderSession :
     StateContainer.Complete<HolderSessionState> {
     val sessionContext: HolderSessionContext
 
-    fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext)
+    // The Orchestrator serialises access to these attempt-bound resources.
+    val work: CoroutineScope
+    var ending: HolderSessionState.Complete?
+    var transportRequested: Boolean
+    var consentInFlight: Boolean
 
-    /**
-     * Updates the [EngagementPresentation] of a [HolderSessionState.PresentingEngagement] state in
-     * place, without a validated state transition. No-op in any other state, or when [transform]
-     * returns an equal presentation.
-     */
-    fun updateEngagementPresentation(
-        transform: (EngagementPresentation) -> EngagementPresentation
-    ) {
-        val current = currentState.value as? HolderSessionState.PresentingEngagement ?: return
-        val updated = transform(current.presentation)
-        if (updated != current.presentation) {
-            update(current.copy(presentation = updated))
-        }
-    }
+    fun attachWork(parent: CoroutineScope)
+
+    fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext)
 }

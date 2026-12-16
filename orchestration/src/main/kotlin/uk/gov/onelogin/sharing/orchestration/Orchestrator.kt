@@ -4,7 +4,6 @@ import android.Manifest
 import kotlinx.coroutines.flow.StateFlow
 import uk.gov.onelogin.sharing.core.Resettable
 import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
 
@@ -17,19 +16,19 @@ interface Orchestrator : Resettable {
      */
     fun start()
 
-    /**
-     * Completes the User journey.
-     *
-     * Specifically, this represents the User choosing to prematurely end the journey, as opposed to
-     * fully completing, or ending due to unrecoverable errors.
-     */
+    /** Requests cancellation of the active share or verification. */
     fun cancel()
 
+    /**
+     * Use [cancel] when the user cancels sharing and the UI needs the result.
+     * Use [stop] when leaving the Holder flow and clearing its display state.
+     */
     interface Holder : Orchestrator {
-        val holderSessionState: StateFlow<HolderSessionState>
-
-        /** The Holder screen and controls for the current journey. */
+        /** The current Holder presentation, including a result retained after Session teardown. */
         val holderDisplayState: StateFlow<HolderDisplayState>
+
+        /** Clears any retained result and starts teardown if a Session is still active. */
+        fun stop()
 
         suspend fun confirmConsent()
 
