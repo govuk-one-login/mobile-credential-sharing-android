@@ -202,7 +202,8 @@ class HolderOrchestratorTest {
         readerAuthentication = readerAuthentication,
         trustedReaderCertificates = trustedReaderCertificates,
         authenticatedReaderRequestFactory = authenticatedReaderRequestFactory,
-        engagementTimer = engagementTimer
+        engagementTimer = engagementTimer,
+        sessionDispatcher = mainDispatcherRule.testDispatcher
     )
 
     @Test

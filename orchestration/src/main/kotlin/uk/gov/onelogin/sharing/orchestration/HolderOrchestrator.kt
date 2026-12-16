@@ -10,16 +10,15 @@ import java.security.interfaces.ECPrivateKey
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothState
@@ -57,11 +56,11 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
-import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentationFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSession
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionContext
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionManager
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionTerminator
 import uk.gov.onelogin.sharing.orchestration.holder.session.InboundMessageClassifier
@@ -101,24 +100,30 @@ class HolderOrchestrator(
     private val authenticatedReaderRequestFactory: AuthenticatedReaderRequestFactory,
     private val readerAuthentication: ReaderAuthentication,
     private val engagementTimer: SessionTimer = SessionTimerImpl(appCoroutineScope, logger),
-    private val engagementTimingPolicy: EngagementTimingPolicy = EngagementTimingPolicy()
+    private val engagementTimingPolicy: EngagementTimingPolicy = EngagementTimingPolicy(),
+    sessionDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 ) : Orchestrator.Holder {
     private var transportStateJob: Job? = null
     private val consentInFlight = AtomicBoolean(false)
     private var signingJob: Job? = null
-    private val sessionFlow = MutableStateFlow(sessionFactory.create())
-    private val currentSession: HolderSession get() = sessionFlow.value
-    private val currentContext: HolderSessionContext get() = sessionFlow.value.sessionContext
+    private val sessions = HolderSessionManager(
+        parentScope = appCoroutineScope,
+        factory = sessionFactory,
+        dispatcher = sessionDispatcher
+    ).apply { open() }
+    private val currentSession: HolderSession get() = checkNotNull(sessions.current) {
+        "No active Holder session"
+    }
+    private val currentContext: HolderSessionContext get() = currentSession.sessionContext
     private val sessionState: HolderSessionState get() = currentSession.currentState.value
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override val holderSessionState: StateFlow<HolderSessionState> = sessionFlow.flatMapLatest {
-        it.currentState
-    }.filterNot { it is HolderSessionState.Complete.Expired }
+    override val holderSessionState: StateFlow<HolderSessionState> = sessions.state
+        .filterNotNull()
+        .filterNot { it is HolderSessionState.Complete.Expired }
         .stateIn(
             appCoroutineScope,
             SharingStarted.Eagerly,
-            sessionFlow.value.currentState.value
+            sessionState
         )
 
     init {
@@ -132,14 +137,11 @@ class HolderOrchestrator(
     override fun start() {
         if (currentSession.isComplete()) {
             consentInFlight.set(false)
-            sessionFlow.update {
-                sessionFactory.create().also {
-                    logger.debug(
-                        logTag,
-                        recreateSessionOnStartMessage(Orchestrator.Holder.JOURNEY_NAME)
-                    )
-                }
-            }
+            sessions.replace()
+            logger.debug(
+                logTag,
+                recreateSessionOnStartMessage(Orchestrator.Holder.JOURNEY_NAME)
+            )
         }
 
         if (sessionState !is HolderSessionState.NotStarted) {
@@ -442,14 +444,11 @@ class HolderOrchestrator(
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight.set(false)
-        sessionFlow.update {
-            sessionFactory.create().also {
-                logger.debug(
-                    logTag,
-                    createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
-                )
-            }
-        }
+        sessions.replace()
+        logger.debug(
+            logTag,
+            createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
+        )
     }
 
     private fun enterGraceWindow() {
@@ -474,7 +473,7 @@ class HolderOrchestrator(
             sendEndCommand = false
         )
 
-        sessionFlow.value = sessionFactory.create()
+        sessions.replace()
 
         oldSession.transitionTo(HolderSessionState.Complete.Expired)
 
