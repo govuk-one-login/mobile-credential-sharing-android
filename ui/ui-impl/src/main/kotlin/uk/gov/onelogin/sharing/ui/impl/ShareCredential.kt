@@ -16,15 +16,18 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -37,7 +40,6 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gov.android.ui.theme.m3.GdsLocalColorScheme
@@ -45,10 +47,9 @@ import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.R as coreR
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
-import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
 import uk.gov.onelogin.sharing.holder.SharingViewModel
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
-import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.holder.navigation.NavControllerSharingNavigation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.ShareCredentialAnalytics.closeButton
@@ -66,15 +67,22 @@ import uk.gov.onelogin.sharing.ui.impl.di.SharingGraph
  */
 @Composable
 fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifier) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val sharingNavigation = remember(navController, context) {
+        NavControllerSharingNavigation(navController, context)
+    }
     val uiGraph = remember(
         component.appGraph,
         component.credentialProvider,
-        component.trustedReaderCertificates
+        component.trustedReaderCertificates,
+        sharingNavigation
     ) {
         createGraphFactory<HolderUiGraph.Factory>().create(
             component.appGraph,
             component.credentialProvider,
-            component.trustedReaderCertificates
+            component.trustedReaderCertificates,
+            sharingNavigation
         )
     }
     val sharingGraph = remember(uiGraph) {
@@ -83,7 +91,6 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
             analyticsLogger = uiGraph.appGraph().analyticsLogger()
         )
     }
-    val navController = rememberNavController()
     val sharingViewModel = uiGraph.sharingViewModel()
 
     ShareCredential(
@@ -141,19 +148,6 @@ internal fun ShareCredential(
         }
     }
 
-    MonitorHolderSessionState(
-        holderSessionState = sharingViewModel.orchestrator.holderSessionState,
-        navController = navController
-    )
-
-    LaunchedEffect(Unit) {
-        scope.launch {
-            if (sharingViewModel.orchestrator.holderSessionState.value is HolderSessionState.NotStarted) {
-                sharingViewModel.orchestrator.start()
-            }
-        }
-    }
-
     CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
         Surface(
             modifier = modifier
@@ -181,6 +175,18 @@ internal fun ShareCredential(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     configureHolderRoutes()
+                }
+
+                var graphReady = rememberSaveable { false }
+
+                LaunchedEffect(graphReady) {
+                    if (graphReady) {
+                        sharingViewModel.onLoad()
+                    }
+                }
+
+                SideEffect {
+                    graphReady = true
                 }
             }
         }

@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Provides
 import java.security.cert.X509Certificate
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.SharingViewModel
+import uk.gov.onelogin.sharing.holder.navigation.SharingNavigation
 import uk.gov.onelogin.sharing.orchestration.CredentialProvider
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
 import uk.gov.onelogin.sharing.sdk.api.shared.CredentialSharingAppGraph
@@ -38,12 +39,15 @@ interface HolderUiGraph {
          * @param appGraph The application-level dependency graph to include.
          * @param credentialProvider The [CredentialProvider] used to sign and fetch credentials.
          * @param trustedReaderCertificates The reader certificates trusted by the holder.
+         * @param sharingNavigation Navigation actions for the journey. Passed in because it needs
+         * a `NavController` that only exists in the Compose tree.
          * @return A configured [HolderUiGraph] instance.
          */
         fun create(
             @Includes appGraph: CredentialSharingAppGraph,
             @Provides credentialProvider: CredentialProvider,
-            @Provides trustedReaderCertificates: List<X509Certificate>
+            @Provides trustedReaderCertificates: List<X509Certificate>,
+            @Provides sharingNavigation: SharingNavigation
         ): HolderUiGraph
     }
 
