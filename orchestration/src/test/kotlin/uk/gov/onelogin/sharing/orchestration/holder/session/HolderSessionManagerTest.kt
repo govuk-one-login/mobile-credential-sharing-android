@@ -29,6 +29,13 @@ class HolderSessionManagerTest {
 
     private val sessionFactory = FakeSessionFactory(firstSession, secondSession)
 
+    private val wipedContext = HolderSessionContext(
+        sessionUuid = holderSessionContextStub.sessionUuid,
+        keyPair = null,
+        engagement = "",
+        qrCode = ""
+    )
+
     private fun TestScope.createManager() = HolderSessionManager(
         parentScope = backgroundScope,
         factory = sessionFactory,
@@ -95,6 +102,19 @@ class HolderSessionManagerTest {
     }
 
     @Test
+    fun `release wipes the session context`() = runTest {
+        val manager = createManager()
+        manager.open()
+        firstSession.updateSessionContext {
+            it.copy(skDevice = byteArrayOf(1), sessionTranscriptBytes = byteArrayOf(2))
+        }
+
+        manager.release()
+
+        assertEquals(wipedContext, firstSession.sessionContext)
+    }
+
+    @Test
     fun `release does nothing where there is no session`() = runTest {
         val manager = createManager()
 
@@ -149,6 +169,17 @@ class HolderSessionManagerTest {
         assertSame(secondSession, replaced)
         assertSame(secondSession, manager.current)
         assertEquals(2, sessionFactory.createCount)
+    }
+
+    @Test
+    fun `replace wipes the old session context and leaves the new one untouched`() = runTest {
+        val manager = createManager()
+        manager.open()
+
+        manager.replace()
+
+        assertEquals(wipedContext, firstSession.sessionContext)
+        assertEquals(holderSessionContextStub, secondSession.sessionContext)
     }
 
     @Test

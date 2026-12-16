@@ -26,6 +26,8 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionFactory
  * with [post] or [run].
  * - Work tied to a session runs in that session's own scope via [launch], which is called when the
  * session is released or replaced.
+ * - A session that is released or replaced is wiped first, its [HolderSessionContext] is reset,
+ * so the session no longer references any key material.
  */
 class HolderSessionManager(
     parentScope: CoroutineScope,
@@ -65,8 +67,8 @@ class HolderSessionManager(
      * Cancels the current session's work, wipes it, and drops it. No-op when session is null
      */
     fun release() {
-        if (sessionSlot.value == null) return
-        dispose()
+        val old = current ?: return
+        dispose(old)
         sessionSlot.value = null
     }
 
@@ -75,7 +77,7 @@ class HolderSessionManager(
      * work is cancelled. Opens a new session when there is none.
      */
     fun replace(): HolderSession {
-        dispose()
+        current?.let(::dispose)
         return createSession()
     }
 
@@ -103,10 +105,18 @@ class HolderSessionManager(
         return created
     }
 
-    private fun dispose() {
+    private fun dispose(old: HolderSession) {
         sessionScope?.cancel()
         sessionScope = null
+        old.updateSessionContext(::wiped)
     }
+
+    private fun wiped(ctx: HolderSessionContext) = HolderSessionContext(
+        sessionUuid = ctx.sessionUuid,
+        keyPair = null,
+        engagement = "",
+        qrCode = ""
+    )
 
     /**
      * [MutableStateFlow] ignores a new HolderSession that equals the old one, so swapping two

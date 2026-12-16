@@ -69,6 +69,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.FakeAuthenticatedRea
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeConfirmConsentUseCase
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeHolderSessionTerminator
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeInboundMessageClassifier
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionContext
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionImpl
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.consentPresentationStub
@@ -124,6 +125,13 @@ class HolderOrchestratorTest {
     private val resetOrchestratorSessionLog = "Cleared Orchestrator holder session"
     private val startSessionAfterCompletionLog =
         "Starting an Orchestrator holder session after completing the previous journey"
+
+    private val wipedHolderSessionContext = HolderSessionContext(
+        sessionUuid = holderSessionContextStub.sessionUuid,
+        keyPair = null,
+        engagement = "",
+        qrCode = ""
+    )
 
     private var initialStates: MutableList<HolderSessionState> = mutableListOf(
         HolderSessionState.NotStarted,
@@ -472,7 +480,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Resetting the orchestrator leaves the previous HolderSession context in place`() =
+    fun `Resetting the orchestrator wipes the previous HolderSession context`() =
         runTest {
             val sessionFactory = createSessionFactory()
             val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
@@ -483,7 +491,7 @@ class HolderOrchestratorTest {
 
             orchestrator.reset()
 
-            assertEquals(holderSessionContextStub, initialSession.sessionContext)
+            assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
         }
 
     @Test
@@ -2650,7 +2658,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `refreshing at the deadline leaves the replaced session context in place`() = runTest {
+    fun `refreshing at the deadline wipes the replaced session context`() = runTest {
         val engagementTimer = FakeSessionTimer()
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(
@@ -2668,7 +2676,7 @@ class HolderOrchestratorTest {
         advanceUntilIdle()
 
         assert(sessionFactory.getCurrentSession() !== initialSession)
-        assertEquals(holderSessionContextStub, initialSession.sessionContext)
+        assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
     }
 
     @Test
