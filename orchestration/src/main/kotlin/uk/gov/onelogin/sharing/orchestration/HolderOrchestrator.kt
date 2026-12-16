@@ -135,6 +135,10 @@ class HolderOrchestrator(
     }
 
     override fun start() {
+        sessions.post { startBehaviour() }
+    }
+
+    private fun startBehaviour() {
         if (currentSession.isComplete()) {
             consentInFlight.set(false)
             sessions.replace()
@@ -236,7 +240,7 @@ class HolderOrchestrator(
     }
 
     override suspend fun confirmConsent() {
-        confirmConsentBehaviour()
+        sessions.post { confirmConsentBehaviour() }.join()
     }
 
     private fun confirmConsentBehaviour() {
@@ -387,7 +391,7 @@ class HolderOrchestrator(
     }
 
     override suspend fun denyConsent() {
-        denyConsentBehaviour()
+        sessions.post { denyConsentBehaviour() }.join()
     }
 
     private fun denyConsentBehaviour() {
@@ -428,6 +432,10 @@ class HolderOrchestrator(
     }
 
     override fun cancel() {
+        sessions.post { cancelBehaviour() }
+    }
+
+    private fun cancelBehaviour() {
         if (currentSession.isComplete()) return
         signingJob?.cancel()
         consentInFlight.set(false)
@@ -441,6 +449,10 @@ class HolderOrchestrator(
     }
 
     override fun reset() {
+        sessions.post { resetBehaviour() }
+    }
+
+    private fun resetBehaviour() {
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight.set(false)

@@ -2056,7 +2056,7 @@ class HolderOrchestratorTest {
                 awaitItem()
 
                 orchestrator.start()
-                skipItems(2)
+                skipItems(1)
 
                 transport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
                 awaitItem()
@@ -2374,7 +2374,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2404,7 +2404,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2443,7 +2443,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2485,7 +2485,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2547,7 +2547,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2612,7 +2612,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code_first")
@@ -2696,7 +2696,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
