@@ -32,6 +32,7 @@ import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.SERVER_2_CLIENT
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattUuids.STATE_UUID
 import uk.gov.onelogin.sharing.bluetooth.internal.core.GattWriter
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MessageReassembler
+import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues
 import uk.gov.onelogin.sharing.bluetooth.internal.core.MtuValues.MIN_MTU
 import uk.gov.onelogin.sharing.bluetooth.internal.core.SessionEndStates.SUCCESS
 import uk.gov.onelogin.sharing.bluetooth.internal.core.sendChunkedMessage
@@ -217,6 +218,8 @@ class AndroidGattServerManager(
             return
         }
 
+        inferMtuFromWrite(event.value.size)
+
         when (val result = reassembler.accept(event.characteristicUuid, event.value)) {
             is MessageReassembler.Result.Incomplete ->
                 logger.debug(
@@ -244,6 +247,22 @@ class AndroidGattServerManager(
                         "Invalid message received from remote device"
                     )
                 )
+        }
+    }
+
+    /**
+     * Some stacks negotiate the MTU without delivering `onMtuChanged` to the app. A write of N
+     * bytes can only succeed when the MTU is at least N + ATT header, so that is a safe lower
+     * bound. It is only ever used to raise [mtu]; a real callback value always takes precedence.
+     */
+    private fun inferMtuFromWrite(writeSize: Int) {
+        val inferred = (writeSize + MtuValues.HEADERS).coerceAtMost(MtuValues.MAX_MTU)
+        if (inferred > mtu) {
+            logger.debug(
+                logTag,
+                "No onMtuChanged callback; inferring MTU >= $inferred from a $writeSize byte write"
+            )
+            mtu = inferred
         }
     }
 

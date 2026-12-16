@@ -107,6 +107,13 @@ class AndroidGattClientManager(
     @Volatile
     private var mtuNegotiated = false
 
+    /**
+     * Fallback for a missing `onMtuChanged`. Some stacks and firmware never deliver the callback
+     * even though the request succeeded, which would otherwise stall setup indefinitely.
+     */
+    @Volatile
+    private var mtuTimeoutJob: Job? = null
+
     /** Guards the descriptor/START setup sequence so it only starts once per connection. */
     private val setupStarted = AtomicBoolean(false)
     private val pendingDescriptorWrites = ArrayDeque<BluetoothGattDescriptor>()
@@ -133,10 +140,11 @@ class AndroidGattClientManager(
         isTerminating = false
         isSessionEnd = false
         cancelStartConfirmation()
+        cancelMtuTimeout()
         startSignalled.set(false)
         _events.tryEmit(GattClientEvent.Connecting)
 
-        val callback: BluetoothGattCallback = GattClientCallback(eventEmitter)
+        val callback: BluetoothGattCallback = GattClientCallback(eventEmitter, logger)
         val allowAutoConnection = false
         val transport = BluetoothDevice.TRANSPORT_LE
         bluetoothGatt = try {
@@ -169,6 +177,7 @@ class AndroidGattClientManager(
     override fun disconnect() {
         logger.debug(logTag, "Disconnect GATT client")
         cancelStartConfirmation()
+        cancelMtuTimeout()
         bluetoothGatt?.disconnect()
         bluetoothGatt?.close()
         bluetoothGatt = null
@@ -258,6 +267,7 @@ class AndroidGattClientManager(
 
             event.newState == BluetoothGatt.STATE_DISCONNECTED -> {
                 cancelStartConfirmation()
+                cancelMtuTimeout()
                 bluetoothGatt?.close()
                 bluetoothGatt = null
                 GattClientEvent.Disconnected(address, isSessionEnd)
@@ -373,7 +383,28 @@ class AndroidGattClientManager(
 
         val mtuRequestSuccess = gatt.requestMtu(MtuValues.MAX_MTU)
         logger.debug(logTag, "Request max MTU success: $mtuRequestSuccess")
-        if (!mtuRequestSuccess) startSetup(gatt)
+        if (!mtuRequestSuccess) {
+            startSetup(gatt)
+            return
+        }
+
+        mtuTimeoutJob?.cancel()
+        mtuTimeoutJob = coroutineScope.launch {
+            delay(MTU_CALLBACK_TIMEOUT.milliseconds)
+            if (!mtuNegotiated) {
+                logger.debug(
+                    logTag,
+                    "onMtuChanged not received within ${MTU_CALLBACK_TIMEOUT}ms; " +
+                        "continuing setup with default MTU ($mtu)"
+                )
+                startSetup(gatt)
+            }
+        }
+    }
+
+    private fun cancelMtuTimeout() {
+        mtuTimeoutJob?.cancel()
+        mtuTimeoutJob = null
     }
 
     @Suppress("DEPRECATION")
@@ -415,6 +446,7 @@ class AndroidGattClientManager(
         logger.debug(logTag, "MTU negotiated: ${event.mtu}")
         mtu = event.mtu
         mtuNegotiated = true
+        cancelMtuTimeout()
 
         if (!servicesSubscribed) {
             logger.debug(logTag, "MTU negotiated before service discovery; deferring setup")
@@ -647,6 +679,12 @@ class AndroidGattClientManager(
 
         /** Fallback (ms) for the START write confirmation so a missing callback cannot stall setup. */
         const val START_CONFIRMATION_TIMEOUT: Long = 200L
+
+        /**
+         * Fallback (ms) for `onMtuChanged` after a successful `requestMtu`, so a callback that
+         * is never delivered cannot stall setup. The MTU stays at the minimum in that case.
+         */
+        const val MTU_CALLBACK_TIMEOUT: Long = 2000L
 
         /**
          * Default maximum receive buffer size for the verifier role (2MB).

@@ -12,12 +12,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import uk.gov.logging.api.v3.MemorisedLogger
 
 @RunWith(RobolectricTestRunner::class)
 @Suppress("DEPRECATION")
 internal class GattClientCallbackTest {
     private val emittedEvents = mutableListOf<GattEvent>()
-    private val callback = GattClientCallback { emittedEvents.add(it) }
+    private val callback = GattClientCallback({ emittedEvents.add(it) }, MemorisedLogger())
     private val bluetoothGatt = mockk<BluetoothGatt>(relaxed = true)
     private val characteristic = BluetoothGattCharacteristic(
         UUID.randomUUID(),

@@ -283,6 +283,8 @@ internal fun AgreeToShareCardPreview(
 
 internal class AgreeToShareCardPreviewProvider : PreviewParameterProvider<Map<String, Boolean>> {
     override val values: Sequence<Map<String, Boolean>> = sequenceOf(
+        // Singular: "You'll share 1 detail from your ..."
+        mapOf("family_name" to false),
         mapOf("family_name" to false, "given_name" to false, "portrait" to false),
         mapOf("family_name" to true, "given_name" to true, "document_number" to true),
         mapOf(
