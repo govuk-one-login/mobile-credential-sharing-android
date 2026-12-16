@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.core
 
+import kotlinx.coroutines.Deferred
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingParameters
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiseData
 import uk.gov.onelogin.sharing.bluetooth.internal.advertising.AdvertisingCallback
@@ -28,7 +29,7 @@ interface BleProvider {
     )
 
     /**
-     * Stops active BLE advertising.
+     * Requests an advertising stop and returns the platform acknowledgement, if active.
      */
-    fun stopAdvertising()
+    fun stopAdvertising(): Deferred<Unit>?
 }

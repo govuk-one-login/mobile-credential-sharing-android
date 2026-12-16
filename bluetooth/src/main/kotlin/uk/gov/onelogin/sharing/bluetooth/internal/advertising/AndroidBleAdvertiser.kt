@@ -6,6 +6,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,13 +30,12 @@ class AndroidBleAdvertiser(
     private val bleProvider: BleProvider,
     private val permissionChecker: PermissionChecker,
     private val logger: Logger,
-    private val startTimeoutMs: Long = 5_000
+    private val startTimeoutMs: Long = 5_000,
+    private val stopTimeoutMs: Long = 5_000
 ) : BleAdvertiser {
 
     private val _state = MutableStateFlow<AdvertiserState>(AdvertiserState.Idle)
     override val state: StateFlow<AdvertiserState> = _state
-
-    private var currentCallback: AdvertisingCallback? = null
 
     override fun isBluetoothEnabled() = bleProvider.isBluetoothEnabled()
     override fun hasAdvertisePermission() = permissionChecker
@@ -60,7 +60,8 @@ class AndroidBleAdvertiser(
                 )
 
             _state.value == AdvertiserState.Starting ||
-                _state.value == AdvertiserState.Started ->
+                _state.value == AdvertiserState.Started ||
+                _state.value == AdvertiserState.Stopping ->
                 throw StartAdvertisingException(
                     AdvertisingError.ALREADY_IN_PROGRESS
                 )
@@ -95,25 +96,16 @@ class AndroidBleAdvertiser(
 
     private suspend fun start(parameters: AdvertisingParameters, data: BleAdvertiseData) =
         suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation {
-                doStopAdvertising()
-            }
+            if (!continuation.isActive) return@suspendCancellableCoroutine
 
-            currentCallback = StartAdvertisingCallback(
+            val callback = StartAdvertisingCallback(
                 onStateChange = { _state.value = it },
                 continuation = continuation
             )
 
             try {
-                currentCallback?.let {
-                    bleProvider.startAdvertising(
-                        parameters,
-                        data,
-                        it
-                    )
-                }
+                bleProvider.startAdvertising(parameters, data, callback)
             } catch (e: IllegalStateException) {
-                currentCallback = null
                 _state.value = AdvertiserState.Failed(
                     e.message ?: "exception during start advertising"
                 )
@@ -122,20 +114,35 @@ class AndroidBleAdvertiser(
                 }
                 return@suspendCancellableCoroutine
             }
+
+            continuation.invokeOnCancellation {
+                runCatching { requestStopAdvertising() }.onFailure { exception ->
+                    logger.error(logTag, "Failed to request advertising stop", exception)
+                }
+            }
         }
 
     override suspend fun stopAdvertise() {
-        doStopAdvertising()
+        val acknowledgement = requestStopAdvertising() ?: return
+        try {
+            withTimeout(stopTimeoutMs) { acknowledgement.await() }
+            _state.compareAndSet(AdvertiserState.Stopping, AdvertiserState.Stopped)
+        } catch (exception: TimeoutCancellationException) {
+            if (bleProvider.isBluetoothEnabled()) {
+                throw IllegalStateException(
+                    "Bluetooth advertising stop was not confirmed",
+                    exception
+                )
+            }
+            requestStopAdvertising()
+        }
     }
 
-    private fun doStopAdvertising() {
+    private fun requestStopAdvertising(): Deferred<Unit>? {
         _state.value = AdvertiserState.Stopping
-        val result = runCatching { bleProvider.stopAdvertising() }
-        result.onFailure { e ->
-            logger.error(logTag, e.message ?: "Failed to stop advertising", e)
+        return bleProvider.stopAdvertising().also { acknowledgement ->
+            if (acknowledgement == null) _state.value = AdvertiserState.Stopped
         }
-        currentCallback = null
-        _state.value = AdvertiserState.Stopped
     }
 }
 
@@ -145,7 +152,7 @@ private class StartAdvertisingCallback(
 ) : AdvertisingCallback {
     override fun onAdvertisingStarted() {
         onStateChange(AdvertiserState.Started)
-        continuation.resume(Unit)
+        if (continuation.isActive) continuation.resume(Unit)
     }
 
     override fun onAdvertisingStartFailed(reason: AdvertisingFailureReason) {
@@ -157,5 +164,10 @@ private class StartAdvertisingCallback(
 
     override fun onAdvertisingStopped() {
         onStateChange(AdvertiserState.Stopped)
+        if (continuation.isActive) {
+            continuation.resumeWithException(
+                IllegalStateException("Advertising stopped before startup completed")
+            )
+        }
     }
 }

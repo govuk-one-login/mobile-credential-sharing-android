@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.bluetooth.internal.advertising
 
+import kotlinx.coroutines.Deferred
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.AdvertisingParameters
 import uk.gov.onelogin.sharing.bluetooth.api.advertising.BleAdvertiseData
 
@@ -24,7 +25,7 @@ interface BluetoothAdvertiserProvider {
     )
 
     /**
-     * Stops the currently active advertising set.
+     * Requests a stop and returns the acknowledgement for this advertising set, if active.
      */
-    fun stopAdvertisingSet()
+    fun stopAdvertisingSet(): Deferred<Unit>?
 }

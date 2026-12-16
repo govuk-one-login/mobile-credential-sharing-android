@@ -286,6 +286,42 @@ internal class AndroidBleAdvertiserTest {
     }
 
     @Test
+    fun `stop waits for the advertising callback before completing`() = runTest {
+        bleProvider.confirmStopImmediately = false
+        val starting = async { bleAdvertiser.startAdvertise(stubBleAdvertiseData()) }
+        runCurrent()
+        bleProvider.triggerOnAdvertisingStarted()
+        starting.await()
+
+        val stopping = async { bleAdvertiser.stopAdvertise() }
+        runCurrent()
+
+        assertEquals(AdvertiserState.Stopping, bleAdvertiser.state.value)
+        assertFalse(stopping.isCompleted)
+
+        bleProvider.triggerOnAdvertisingStopped()
+        stopping.await()
+
+        assertEquals(AdvertiserState.Stopped, bleAdvertiser.state.value)
+    }
+
+    @Test
+    fun `missing stop acknowledgement fails and keeps replacement advertising blocked`() = runTest {
+        bleProvider.confirmStopImmediately = false
+        val starting = async { bleAdvertiser.startAdvertise(stubBleAdvertiseData()) }
+        runCurrent()
+        bleProvider.triggerOnAdvertisingStarted()
+        starting.await()
+
+        assertFailsWith<IllegalStateException> { bleAdvertiser.stopAdvertise() }
+        val startFailure = assertFailsWith<StartAdvertisingException> {
+            bleAdvertiser.startAdvertise(stubBleAdvertiseData())
+        }
+
+        assertEquals(AdvertisingError.ALREADY_IN_PROGRESS, startFailure.error)
+    }
+
+    @Test
     fun `cancel during start calls stop Advertising`() = runTest {
         bleAdvertiser.state.test {
             assertEquals(AdvertiserState.Idle, awaitItem())

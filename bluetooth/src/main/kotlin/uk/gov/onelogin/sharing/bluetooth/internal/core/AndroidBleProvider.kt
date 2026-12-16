@@ -28,7 +28,5 @@ class AndroidBleProvider(
         )
     }
 
-    override fun stopAdvertising() {
-        bleAdvertiser.stopAdvertisingSet()
-    }
+    override fun stopAdvertising() = bleAdvertiser.stopAdvertisingSet()
 }
