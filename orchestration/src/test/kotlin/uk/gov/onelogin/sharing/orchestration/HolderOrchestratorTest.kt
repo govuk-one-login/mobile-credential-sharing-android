@@ -450,6 +450,56 @@ class HolderOrchestratorTest {
     }
 
     @Test
+    fun `Constructing the orchestrator creates a HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        createOrchestrator(sessionFactory = sessionFactory)
+        assertEquals(1, sessionFactory.createCount)
+    }
+
+    @Test
+    fun `Resetting the orchestrator creates a new HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {  }
+        }
+        val initialSession = sessionFactory.getCurrentSession()
+
+        orchestrator.reset()
+        assertEquals(2, sessionFactory.createCount)
+        assert(sessionFactory.getCurrentSession() !== initialSession)
+    }
+
+    @Test
+    fun `Resetting the orchestrator leaves the previous HolderSession context in place`() =
+        runTest {
+            val sessionFactory = createSessionFactory()
+            val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+            backgroundScope.launch {
+                orchestrator.holderSessionState.collect {  }
+            }
+            val initialSession = sessionFactory.getCurrentSession()
+
+            orchestrator.reset()
+
+            assertEquals(holderSessionContextStub, initialSession.sessionContext)
+        }
+
+    @Test
+    fun `Starting after a completed journey creates a new HolderSession`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Cancelled
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {  }
+        }
+
+        orchestrator.start()
+
+        assertEquals(2, sessionFactory.createCount)
+    }
+
+    @Test
     fun `handles device connected state change`() = runTest {
         val peripheralBluetoothTransport = FakePeripheralBluetoothTransport()
         val sessionFactory = createSessionFactory()
@@ -2596,6 +2646,28 @@ class HolderOrchestratorTest {
                 awaitItem()
             )
         }
+    }
+
+    @Test
+    fun `refreshing at the deadline leaves the replaced session context in place`() = runTest {
+        val engagementTimer = FakeSessionTimer()
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            engagementTimer = engagementTimer
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {  }
+        }
+        orchestrator.start()
+        val initialSession = sessionFactory.getCurrentSession()
+
+        engagementTimer.onTimeout?.invoke()
+        engagementTimer.onTimeout?.invoke()
+        advanceUntilIdle()
+
+        assert(sessionFactory.getCurrentSession() !== initialSession)
+        assertEquals(holderSessionContextStub, initialSession.sessionContext)
     }
 
     @Test

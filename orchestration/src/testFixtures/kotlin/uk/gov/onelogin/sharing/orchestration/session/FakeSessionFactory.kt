@@ -9,6 +9,8 @@ class FakeSessionFactory<out Session : Any>(private val sessions: List<Session>)
     SessionFactory<Session> {
     private var callCount: Int = 0
 
+    val createCount: Int get() = callCount
+
     constructor(
         vararg sessions: Session
     ) : this(
