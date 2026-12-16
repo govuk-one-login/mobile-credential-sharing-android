@@ -161,8 +161,6 @@ class HolderOrchestrator(
         }
     }
 
-    override fun reset() = stop()
-
     private fun startSession(renewing: Boolean = false) {
         val session = sessionFactory.create()
         session.attachWork(appCoroutineScope)

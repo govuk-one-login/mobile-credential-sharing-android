@@ -25,7 +25,7 @@ object HolderSuccessNavigationExt {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp),
-                immediatelyReset = route.immediatelyReset,
+                immediatelyExit = route.immediatelyReset,
                 onExitJourney = {
                     backPressDispatcher
                         ?.onBackPressedDispatcher

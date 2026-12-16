@@ -99,9 +99,8 @@ class HolderSessionLifecycleTest {
         assertEquals(1, fixture.transport.completedStops)
     }
 
-    @Suppress("DEPRECATION")
     @Test
-    fun `reset after a completed share allocates nothing until the next Share`() = runTest {
+    fun `stopping after a completed share allocates nothing until the next Share`() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.transport.allowStop.complete(Unit)
         fixture.orchestrator.start()
@@ -113,9 +112,10 @@ class HolderSessionLifecycleTest {
             fixture.orchestrator.holderDisplayState.value.presentation
         )
 
-        fixture.orchestrator.reset()
+        fixture.orchestrator.stop()
         runCurrent()
 
+        assertEquals(HolderDisplayState(), fixture.orchestrator.holderDisplayState.value)
         assertEquals("Sessions allocated after stopping", 1, fixture.sessions.size)
         assertEquals(1, fixture.transport.startCalls)
 

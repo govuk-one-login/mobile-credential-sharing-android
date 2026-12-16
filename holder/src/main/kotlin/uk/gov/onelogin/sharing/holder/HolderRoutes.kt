@@ -6,7 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.navigation
 import kotlinx.serialization.Serializable
-import uk.gov.onelogin.sharing.core.presentation.bluetooth.BtConnectionErrorRoute.Companion.configureBluetoothConnectionErrorRoute
+import uk.gov.onelogin.sharing.holder.HolderNavigationExtensions.configureHolderBluetoothConnectionError
 import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolutionNavigationExt.configureAwaitingVerifierResolutionScreen
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.configureHolderUserCancellationScreen
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.configureHolderUserCancellationDialog
@@ -42,7 +42,7 @@ data object HolderRoutes {
             configureDeviceBleDenied()
             configureHolderConsentScreen()
             configureLoadingScreen()
-            configureBluetoothConnectionErrorRoute()
+            configureHolderBluetoothConnectionError()
             configureAwaitingVerifierResolutionScreen()
             configureHolderSuccessScreen()
             configureHolderUserCancellationDialog()

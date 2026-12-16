@@ -7,10 +7,8 @@ import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplaySt
 import uk.gov.onelogin.sharing.orchestration.verifier.session.VerifierSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.BluetoothPermissions.getBluetoothPermissions
 
-/**
- * Implements [Resettable] for clearing internal state, such as the session state machines.
- */
-interface Orchestrator : Resettable {
+/** Coordinates a credential sharing or verification journey. */
+interface Orchestrator {
     /**
      * Begins the User journey.
      */
@@ -39,7 +37,9 @@ interface Orchestrator : Resettable {
         }
     }
 
-    interface Verifier : Orchestrator {
+    interface Verifier :
+        Orchestrator,
+        Resettable {
         val verifierSessionState: StateFlow<VerifierSessionState>
 
         suspend fun processQrCode(qrCode: String?)

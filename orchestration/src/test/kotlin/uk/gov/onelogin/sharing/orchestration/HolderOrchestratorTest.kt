@@ -427,13 +427,13 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Resetting an active Holder ends it without creating another Session`() = runTest {
+    fun `stopping an active Holder ends it without creating another Session`() = runTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         orchestrator.start()
         val original = sessionFactory.getCurrentSession()
 
-        orchestrator.reset()
+        orchestrator.stop()
         advanceUntilIdle()
 
         assertTrue(sessionFactory.getCurrentSession() === original)
@@ -1056,7 +1056,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `reset during signing discards the stale device response`() = runTest {
+    fun `stopping during signing discards the stale device response`() = runTest {
         val consentGate = CompletableDeferred<Unit>()
         val fakeCryptoService = FakeHolderCryptoService()
         fakeCryptoService.encryptedToReturn = byteArrayOf(0x05, 0x06)
@@ -1080,8 +1080,8 @@ class HolderOrchestratorTest {
         advanceUntilIdle()
         assertThat(orchestrator.session.currentState.value, isAwaitingUserConsent())
 
-        // Reset discards the journey while signing is in flight.
-        orchestrator.reset()
+        // Stop the journey while signing is in flight.
+        orchestrator.stop()
         advanceUntilIdle()
 
         // Releasing the gate must not produce a device response after teardown.
