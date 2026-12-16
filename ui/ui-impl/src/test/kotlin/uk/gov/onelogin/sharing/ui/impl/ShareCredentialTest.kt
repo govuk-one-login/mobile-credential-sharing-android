@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -35,7 +36,12 @@ import uk.gov.logging.api.v3dot1.model.TrackEvent.Button
 import uk.gov.onelogin.sharing.analytics.RequiredParameterConstants.walletSharingRequiredParameters
 import uk.gov.onelogin.sharing.analytics.StoredAnalyticsLogger
 import uk.gov.onelogin.sharing.holder.HolderStateToNavigationRoute
+import uk.gov.onelogin.sharing.holder.R as holderR
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderResolution
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs
@@ -331,9 +337,10 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
-    fun `start is called when state is NotStarted`() = runTest {
+    fun `Idle display starts sharing`() = runTest {
         val orchestrator = FakeOrchestrator(
-            initialHolderState = MutableStateFlow(HolderSessionState.NotStarted)
+            displayState = MutableStateFlow(HolderDisplayState()),
+            initialHolderState = MutableStateFlow(HolderSessionState.Complete.Success())
         )
         val presenter = FakeCredentialPresenter(
             appGraph = appGraph,
@@ -353,7 +360,7 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
-    fun `start is not called when state is not NotStarted`(
+    fun `A display already in progress or resolved does not start another journey`(
         @TestParameter(valuesProvider = NonStartedHolderSessionStates::class)
         state: HolderSessionState
     ) = runTest {
@@ -374,7 +381,7 @@ class ShareCredentialTest {
     @TestParameters(valuesProvider = HolderStateToNavigationRoute::class)
     @Test
     @UiThreadTest
-    fun `Session state maps to navigation routes`(
+    fun `Holder display maps to navigation routes`(
         state: HolderSessionState,
         assertion: TestNavHostController.() -> Boolean
     ) = runTest {
@@ -399,7 +406,7 @@ class ShareCredentialTest {
             ShareCredential(
                 analyticsLogger = analyticsLogger,
                 orchestrator = orchestrator,
-                holderSessionState = orchestrator.holderSessionState,
+                holderDisplayState = orchestrator.holderDisplayState,
                 viewModelFactory = uiGraph.metroViewModelFactory,
                 navController = controller
             )
@@ -436,7 +443,7 @@ class ShareCredentialTest {
             ShareCredential(
                 analyticsLogger = analyticsLogger,
                 orchestrator = orchestrator,
-                holderSessionState = orchestrator.holderSessionState,
+                holderDisplayState = orchestrator.holderDisplayState,
                 viewModelFactory = uiGraph.metroViewModelFactory,
                 navController = controller
             )
@@ -453,6 +460,61 @@ class ShareCredentialTest {
         composeTestRule.onNodeWithText("Details shared").assertIsDisplayed()
         composeTestRule.onNodeWithTag("progressIndicator").assertDoesNotExist()
         assertEquals(0, orchestrator.startCount)
+    }
+
+    @Test
+    @UiThreadTest
+    fun `Display drives Holder UI independently of protocol state`() = runTest {
+        val engagement = HolderSessionStateStubs.engagementPresentationStub.copy(qrPayload = "qr")
+        val displayState = MutableStateFlow(
+            HolderDisplayState(
+                presentation = HolderPresentation.Engagement(engagement),
+                cancellation = HolderCancellation.Cancel
+            )
+        )
+        val orchestrator = FakeOrchestrator(displayState = displayState)
+        val presenter = FakeCredentialPresenter(appGraph = appGraph, orchestrator = orchestrator)
+        lateinit var backDispatcher: OnBackPressedDispatcherOwner
+        lateinit var qrDescription: String
+
+        composeTestRule.run {
+            setContent {
+                backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current)
+                qrDescription =
+                    LocalContext.current.getString(holderR.string.holder_qr_code_alt_text)
+                SetupExtendedShareCredential(presenter)
+            }
+            waitForIdle()
+            waitUntil(5_000) {
+                onAllNodes(hasContentDescription(qrDescription)).fetchSemanticsNodes().isNotEmpty()
+            }
+            val qrEntry = controller.currentBackStackEntry
+            onNodeWithContentDescription(qrDescription).assertExists()
+            onNodeWithContentDescription("Close").assertExists()
+            assertEquals(0, orchestrator.startCount)
+
+            displayState.value = displayState.value.copy(
+                presentation = HolderPresentation.Engagement(engagement.copy(qrPayload = null)),
+                cancellation = HolderCancellation.Blocked
+            )
+            waitUntil(5_000) {
+                onAllNodes(hasContentDescription(qrDescription)).fetchSemanticsNodes().isEmpty()
+            }
+            onNodeWithContentDescription(qrDescription).assertDoesNotExist()
+            onNodeWithContentDescription("Close").assertDoesNotExist()
+            backDispatcher.onBackPressedDispatcher.onBackPressed()
+            waitForIdle()
+            assertEquals(qrEntry, controller.currentBackStackEntry)
+            assertEquals(0, orchestrator.cancelCount)
+
+            displayState.value = HolderDisplayState(
+                presentation = HolderPresentation.Resolution(HolderResolution.Approved)
+            )
+            waitUntil {
+                controller.currentDestination?.route?.contains("AwaitingVerifierResolution") == true
+            }
+            onNodeWithText("Details shared").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -486,7 +548,7 @@ class ShareCredentialTest {
             ShareCredential(
                 analyticsLogger = analyticsLogger,
                 orchestrator = orchestrator,
-                holderSessionState = orchestrator.holderSessionState,
+                holderDisplayState = orchestrator.holderDisplayState,
                 viewModelFactory = uiGraph.metroViewModelFactory,
                 navController = controller
             )
@@ -553,16 +615,18 @@ class ShareCredentialTest {
                 .create(presenter.appGraph, presenter.orchestrator)
         }
         val context = LocalContext.current
-        controller = TestNavHostController(context).apply {
-            navigatorProvider.addNavigator(ComposeNavigator())
-            navigatorProvider.addNavigator(DialogNavigator())
+        controller = remember(context) {
+            TestNavHostController(context).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+                navigatorProvider.addNavigator(DialogNavigator())
+            }
         }
         val orchestrator = uiGraph.holderOrchestrator()
 
         ShareCredential(
             analyticsLogger = presenter.appGraph.analyticsLogger(),
             orchestrator = orchestrator,
-            holderSessionState = presenter.orchestrator.holderSessionState,
+            holderDisplayState = presenter.orchestrator.holderDisplayState,
             navController = controller,
             viewModelFactory = uiGraph.metroViewModelFactory
         )

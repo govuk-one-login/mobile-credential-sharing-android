@@ -28,6 +28,9 @@ import uk.gov.onelogin.sharing.holder.consent.reviewwhatyouwillshare.consentcard
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestratorMatchers.hasCancelCount
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestratorMatchers.hasConfirmConsentCount
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentAttribute
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentDocument
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentNamespace
@@ -103,6 +106,42 @@ class HolderConsentViewModelTest {
             hasCancelCount(1)
         )
     }
+
+    @Test
+    fun `Cleanup keeps consent visible and disables its actions`() =
+        runTest(dispatcherRule.testDispatcher) {
+            val presentation = ConsentPresentation(
+                documents = emptyList(),
+                organizationName = "Organisation Ltd",
+                privacyPolicyUrl = "https://verifier.example/privacy"
+            )
+            val displayState = MutableStateFlow(HolderDisplayState())
+            val orchestrator = FakeOrchestrator(displayState = displayState)
+            val viewModel = HolderConsentViewModel(
+                orchestrator = orchestrator,
+                analyticsLogger = analyticsLogger,
+                dispatcher = dispatcherRule.testDispatcher
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem(), isLoading())
+                displayState.value = HolderDisplayState(
+                    presentation = HolderPresentation.Consent(presentation),
+                    cancellation = HolderCancellation.ConfirmDenial
+                )
+                val ready = awaitItem() as HolderConsentUiState.Loaded
+
+                displayState.value =
+                    displayState.value.copy(cancellation = HolderCancellation.Blocked)
+
+                assertThat(awaitItem(), equalTo(ready.copy(isBusy = true)))
+            }
+
+            viewModel.onAccept().join()
+            viewModel.onDeny().join()
+            assertThat(orchestrator, hasConfirmConsentCount(0))
+            assertThat(orchestrator, hasCancelCount(0))
+        }
 
     @Test
     fun `onCancelAndGoBack logs the cancel and go back button`() =

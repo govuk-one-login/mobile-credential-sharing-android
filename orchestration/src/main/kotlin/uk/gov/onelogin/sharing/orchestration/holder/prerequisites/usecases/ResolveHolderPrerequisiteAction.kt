@@ -6,7 +6,9 @@ import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.core.logger.logTag
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.prerequisites.api.MissingPrerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.permissions.PermissionChecker
@@ -18,10 +20,13 @@ class ResolveHolderPrerequisiteAction(
     private val orchestrator: Orchestrator.Holder,
     private val permissionChecker: PermissionChecker,
     private val logger: Logger
-) : ResolvePrerequisiteAction<HolderSessionState> {
+) : ResolvePrerequisiteAction<HolderDisplayState> {
 
     override fun resolve(launcher: ActivityResultLauncher<PrerequisiteAction>) {
-        (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
+        val display = orchestrator.holderDisplayState.value
+        if (display.cancellation == HolderCancellation.Blocked) return
+
+        (display.presentation as? HolderPresentation.Readiness)
             ?.missingPrerequisites
             ?.mapNotNull(MissingPrerequisite::getAction)
             ?.let { actions ->

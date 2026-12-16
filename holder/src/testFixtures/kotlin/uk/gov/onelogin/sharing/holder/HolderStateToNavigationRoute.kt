@@ -15,7 +15,6 @@ import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorRout
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareRoute
 import uk.gov.onelogin.sharing.holder.loading.LoadingRoute
 import uk.gov.onelogin.sharing.holder.loading.LoadingScreenType
-import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.TurnOnBluetoothRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.errors.BleRestrictedRoute
@@ -46,16 +45,6 @@ private typealias InputParameters = Triple<
 class HolderStateToNavigationRoute : TestParametersValuesProvider() {
     private val inputs =
         listOf<InputParameters>(
-            Triple(
-                "'NotStarted' -> HolderPrerequisitesRoute",
-                HolderSessionState.NotStarted
-            ) {
-                instanceOf<HolderPrerequisitesRoute>(
-                    HolderPrerequisitesRoute::class.java
-                ).matches(
-                    currentBackStackEntry?.toRoute<HolderPrerequisitesRoute>()
-                )
-            },
             Triple(
                 "'Preflight (Bluetooth on)' -> GetReadyToShareRoute",
                 HolderSessionStateStubs.preflightEmptyPermissions

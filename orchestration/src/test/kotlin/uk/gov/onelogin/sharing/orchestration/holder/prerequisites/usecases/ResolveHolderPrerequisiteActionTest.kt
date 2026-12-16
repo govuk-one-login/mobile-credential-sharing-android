@@ -13,6 +13,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
@@ -95,6 +98,24 @@ class ResolveHolderPrerequisiteActionTest {
 
         verify { launcher wasNot Called }
         confirmVerified(launcher)
+    }
+
+    @Test
+    fun `Blocked display never launches pending Bluetooth actions`() = runTest {
+        val readiness = HolderPresentation.Readiness(
+            listOf(MissingPrerequisites.Bluetooth(BluetoothState.PermissionUndetermined))
+        )
+        val orchestrator = FakeOrchestrator(
+            displayState = MutableStateFlow(
+                HolderDisplayState(readiness, HolderCancellation.Blocked)
+            )
+        )
+        val resolver = ResolveHolderPrerequisiteAction(orchestrator, permissionChecker, logger)
+
+        resolver.resolve(launcher)
+
+        verify { launcher wasNot Called }
+        assertTrue(permissionChecker.markedPermissions.isEmpty())
     }
 
     @Test

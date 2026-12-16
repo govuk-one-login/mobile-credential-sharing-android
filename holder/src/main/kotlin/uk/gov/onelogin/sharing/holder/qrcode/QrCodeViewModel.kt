@@ -20,7 +20,7 @@ import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeScreenAnalytics.qrCodeScreen
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 
 @Inject
 @ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
@@ -32,9 +32,9 @@ class QrCodeViewModel(
 ) : ViewModel() {
 
     val uiState: StateFlow<QrCodeUiState> = orchestrator
-        .holderSessionState
-        .map { sessionState ->
-            (sessionState as? HolderSessionState.PresentingEngagement)
+        .holderDisplayState
+        .map { displayState ->
+            (displayState.presentation as? HolderPresentation.Engagement)
                 ?.presentation
                 ?.let(::QrCodeUiState)
                 ?: QrCodeUiState()

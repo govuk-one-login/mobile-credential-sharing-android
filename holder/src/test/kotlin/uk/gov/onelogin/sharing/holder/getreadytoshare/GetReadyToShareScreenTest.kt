@@ -25,6 +25,7 @@ import uk.gov.onelogin.sharing.core.MainDispatcherRule
 import uk.gov.onelogin.sharing.core.activity.registry.ActivityResultLauncherExt.ProvideActivityResultRegistry
 import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
 import uk.gov.onelogin.sharing.orchestration.holder.prerequisites.usecases.ResolveHolderPrerequisiteAction
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.prerequisites.api.state.BluetoothState
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
@@ -70,7 +71,7 @@ class GetReadyToShareScreenTest {
     }
 
     private val navigator by lazy {
-        RetryPrerequisitesNavigator.from<HolderSessionState>(
+        RetryPrerequisitesNavigator.from<HolderDisplayState>(
             navigatorEvents.asFlow()
         )
     }

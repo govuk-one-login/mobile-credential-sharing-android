@@ -13,8 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -30,9 +29,10 @@ import uk.gov.onelogin.sharing.holder.consent.HolderConsentAnalyticsEvents.revie
 import uk.gov.onelogin.sharing.holder.consent.reviewwhatyouwillshare.consentcard.ConsentAttributeResolver
 import uk.gov.onelogin.sharing.holder.consent.reviewwhatyouwillshare.consentcard.ConsentCard
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentDocument
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 
 @Inject
 @ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
@@ -45,9 +45,15 @@ class HolderConsentViewModel(
 ) : ViewModel() {
 
     private val presentation: Flow<ConsentPresentation> = orchestrator
-        .holderSessionState
-        .filterIsInstance<HolderSessionState.AwaitingUserConsent>()
-        .map { it.presentation }
+        .holderDisplayState
+        .mapNotNull { display ->
+            val consent = (display.presentation as? HolderPresentation.Consent)?.presentation
+            if (display.cancellation == HolderCancellation.Blocked) {
+                consent?.copy(isBusy = true)
+            } else {
+                consent
+            }
+        }
 
     val uiState: StateFlow<HolderConsentUiState> = combine(
         presentation,
@@ -87,6 +93,9 @@ class HolderConsentViewModel(
     }
 
     fun onAccept() = viewModelScope.launch {
+        if (orchestrator.holderDisplayState.value.cancellation == HolderCancellation.Blocked) {
+            return@launch
+        }
         analyticsLogger.agreeAndShareButton()
         orchestrator.confirmConsent()
     }
@@ -100,6 +109,9 @@ class HolderConsentViewModel(
     }
 
     fun onDeny() = viewModelScope.launch {
+        if (orchestrator.holderDisplayState.value.cancellation == HolderCancellation.Blocked) {
+            return@launch
+        }
         orchestrator.denyConsent()
     }
 

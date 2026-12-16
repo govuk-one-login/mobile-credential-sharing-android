@@ -11,7 +11,8 @@ import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorAnalyticsEvents.genericHolderErrorScreen
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderResolution
 
 @Inject
 @ViewModelKey
@@ -22,8 +23,9 @@ class GenericHolderErrorViewModel(
 ) : ViewModel() {
 
     fun sendScreenEvent(name: String) = viewModelScope.launch {
-        val reason = (orchestrator.holderSessionState.value as? HolderSessionState.Complete.Failed)
-            ?.reason ?: ""
+        val presentation = orchestrator.holderDisplayState.value.presentation
+        val resolution = presentation as? HolderPresentation.Resolution
+        val reason = (resolution?.outcome as? HolderResolution.Failure)?.reason.orEmpty()
         analyticsLogger.genericHolderErrorScreen(name, reason)
     }
 }

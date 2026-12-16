@@ -23,8 +23,10 @@ import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.analytics.AnalyticsLoggerHelper.buttonEvent
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.prerequisites.bluetooth.denied.DeviceBleDeniedAnalytics.deviceBleDeniedScreen
+import uk.gov.onelogin.sharing.holder.prerequisites.recheckReadiness
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAction
 
@@ -34,20 +36,20 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.ResolvePrerequisiteAct
 class DeviceBleDeniedViewModel(
     private val analyticsLogger: AnalyticsLogger,
     private val orchestrator: Orchestrator.Holder,
-    private val resolver: ResolvePrerequisiteAction<HolderSessionState>,
+    private val resolver: ResolvePrerequisiteAction<HolderDisplayState>,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel(),
-    ResolvePrerequisiteAction<HolderSessionState> by resolver {
+    ResolvePrerequisiteAction<HolderDisplayState> by resolver {
 
     val isClosing: StateFlow<Boolean> = orchestrator
-        .holderSessionState
-        .map { it !is HolderSessionState.Preflight }
+        .holderDisplayState
+        .map { it.presentation !is HolderPresentation.Readiness }
         .distinctUntilChanged()
         .flowOn(dispatcher)
         .stateIn(
             viewModelScope.plus(dispatcher),
             SharingStarted.Eagerly,
-            orchestrator.holderSessionState.value !is HolderSessionState.Preflight
+            orchestrator.holderDisplayState.value.presentation !is HolderPresentation.Readiness
         )
 
     /**
@@ -58,8 +60,7 @@ class DeviceBleDeniedViewModel(
     private val hasBeenPaused = AtomicBoolean(false)
 
     fun recheckPrerequisites(): Job = viewModelScope.launch(dispatcher) {
-        (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
-            ?.onComplete()
+        orchestrator.holderDisplayState.value.recheckReadiness()
     }
 
     fun onScreenPaused() {

@@ -28,8 +28,10 @@ import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.allowBluetoothButton
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.findOutHowSharingWorksButton
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareAnalyticsEvents.getReadyToShareScreen
+import uk.gov.onelogin.sharing.holder.prerequisites.recheckReadiness
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.prerequisites.api.MissingPrerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.Prerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.PrerequisiteAction
@@ -40,10 +42,10 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavi
 @ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class GetReadyToShareViewModel(
-    navigator: RetryPrerequisitesNavigator<HolderSessionState>,
+    navigator: RetryPrerequisitesNavigator<HolderDisplayState>,
     private val analyticsLogger: AnalyticsLogger,
     private val orchestrator: Orchestrator.Holder,
-    private val resolver: ResolvePrerequisiteAction<HolderSessionState>,
+    private val resolver: ResolvePrerequisiteAction<HolderDisplayState>,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
 ) : ViewModel() {
@@ -65,21 +67,20 @@ class GetReadyToShareViewModel(
     val hasRecheckedPrerequisites: StateFlow<Boolean> = _hasRecheckedPrerequisites
 
     val prerequisites: StateFlow<List<Prerequisite>?> = orchestrator
-        .holderSessionState
-        .map { it as? HolderSessionState.Preflight }
-        .map { it?.map(MissingPrerequisite::prerequisite) }
+        .holderDisplayState
+        .map { it.presentation as? HolderPresentation.Readiness }
+        .map { it?.missingPrerequisites?.map(MissingPrerequisite::prerequisite) }
         .flowOn(dispatcher)
         .stateIn(
             viewModelScope.plus(dispatcher),
             SharingStarted.Eagerly,
-            (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
-                ?.map(MissingPrerequisite::prerequisite)
+            (orchestrator.holderDisplayState.value.presentation as? HolderPresentation.Readiness)
+                ?.missingPrerequisites?.map(MissingPrerequisite::prerequisite)
         )
 
     fun recheckPrerequisites(): Job = viewModelScope.launch(dispatcher) {
         _hasRecheckedPrerequisites.update { true }
-        (orchestrator.holderSessionState.value as? HolderSessionState.Preflight)
-            ?.onComplete()
+        orchestrator.holderDisplayState.value.recheckReadiness()
     }
 
     fun sendScreenEvent(): Job = viewModelScope.launch {

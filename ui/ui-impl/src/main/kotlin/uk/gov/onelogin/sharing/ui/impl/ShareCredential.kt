@@ -45,10 +45,12 @@ import uk.gov.logging.api.analytics.logging.v3.AnalyticsLogger
 import uk.gov.onelogin.sharing.core.R as coreR
 import uk.gov.onelogin.sharing.holder.HolderRoutes
 import uk.gov.onelogin.sharing.holder.HolderRoutes.configureHolderRoutes
-import uk.gov.onelogin.sharing.holder.MonitorHolderSessionState
+import uk.gov.onelogin.sharing.holder.MonitorHolderDisplayState
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogNavigationExt.navigateToHolderUserCancellationDialog
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.sdk.api.presenter.CredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.ShareCredentialAnalytics.closeButton
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
@@ -74,7 +76,7 @@ fun ShareCredential(component: CredentialPresenter, modifier: Modifier = Modifie
     ShareCredential(
         analyticsLogger = uiGraph.appGraph().analyticsLogger(),
         orchestrator = orchestrator,
-        holderSessionState = orchestrator.holderSessionState,
+        holderDisplayState = orchestrator.holderDisplayState,
         modifier = modifier,
         navController = navController,
         viewModelFactory = uiGraph.metroViewModelFactory
@@ -91,7 +93,7 @@ private fun logCloseButtonEvent(analyticsLogger: AnalyticsLogger) {
 internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
     orchestrator: Orchestrator.Holder,
-    holderSessionState: StateFlow<HolderSessionState>,
+    holderDisplayState: StateFlow<HolderDisplayState>,
     viewModelFactory: MetroViewModelFactory,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -99,7 +101,7 @@ internal fun ShareCredential(
     uiDispatcher: CoroutineContext = Dispatchers.Main
 ) {
     val scope = rememberCoroutineScope { defaultDispatcher }
-    val state: HolderSessionState by holderSessionState.collectAsStateWithLifecycle()
+    val state: HolderDisplayState by holderDisplayState.collectAsStateWithLifecycle()
 
     val animationScope = rememberCoroutineScope()
     val dismissOffset = remember { Animatable(0f) }
@@ -116,7 +118,10 @@ internal fun ShareCredential(
     val onCancel: () -> Unit = {
         if (dismissJob == null && cancelJob?.isActive != true) {
             cancelJob = scope.launch {
-                if (state.shouldConfirmCancellation()) {
+                val current = holderDisplayState.value
+                if (!current.userCanCancel()) return@launch
+
+                if (current.shouldConfirmCancellation()) {
                     withContext(uiDispatcher) {
                         navController.navigateToHolderUserCancellationDialog()
                     }
@@ -128,14 +133,17 @@ internal fun ShareCredential(
         }
     }
 
-    MonitorHolderSessionState(
-        holderSessionState = holderSessionState,
+    MonitorHolderDisplayState(
+        holderDisplayState = holderDisplayState,
         navController = navController
     )
 
-    LaunchedEffect(Unit) {
-        scope.launch {
-            if (holderSessionState.value is HolderSessionState.NotStarted) {
+    LaunchedEffect(orchestrator) {
+        withContext(defaultDispatcher) {
+            val initial = holderDisplayState.value
+            if (initial.presentation == HolderPresentation.Idle &&
+                initial.cancellation == HolderCancellation.Unavailable
+            ) {
                 orchestrator.start()
             }
         }

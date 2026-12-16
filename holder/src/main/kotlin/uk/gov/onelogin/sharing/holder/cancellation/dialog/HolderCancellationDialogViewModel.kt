@@ -15,7 +15,7 @@ import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogAnalyticsEvents.continueWithTheCheckButton
 import uk.gov.onelogin.sharing.holder.cancellation.dialog.HolderCancellationDialogAnalyticsEvents.stopTheCheckButton
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderCancellation
 
 @Inject
 @ContributesIntoMap(HolderUiScope::class, binding = binding<ViewModel>())
@@ -28,10 +28,16 @@ class HolderCancellationDialogViewModel(
 
     fun stopTheCheck(buttonText: String): Job = viewModelScope.launch(ioDispatcher) {
         analyticsLogger.stopTheCheckButton(buttonText)
-        if (orchestrator.holderSessionState.value is HolderSessionState.AwaitingUserConsent) {
-            orchestrator.denyConsent()
-        } else {
-            orchestrator.cancel()
+        when (orchestrator.holderDisplayState.value.cancellation) {
+            HolderCancellation.ConfirmDenial -> orchestrator.denyConsent()
+
+            HolderCancellation.Cancel,
+            HolderCancellation.CancelWithoutClose,
+            HolderCancellation.ConfirmCancel,
+            HolderCancellation.ConfirmCancelWithoutClose -> orchestrator.cancel()
+
+            HolderCancellation.Blocked,
+            HolderCancellation.Unavailable -> Unit
         }
     }
 

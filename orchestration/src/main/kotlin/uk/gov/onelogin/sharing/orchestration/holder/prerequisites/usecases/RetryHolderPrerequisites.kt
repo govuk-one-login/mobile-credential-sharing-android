@@ -7,7 +7,8 @@ import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.core.HolderUiScope
 import uk.gov.onelogin.sharing.core.logger.logTag
 import uk.gov.onelogin.sharing.orchestration.Orchestrator
-import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderDisplayState
+import uk.gov.onelogin.sharing.orchestration.holder.presentation.HolderPresentation
 import uk.gov.onelogin.sharing.prerequisites.api.MissingPrerequisite
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator
 import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavigator.LogMessages.updateNavigationEvent
@@ -15,16 +16,16 @@ import uk.gov.onelogin.sharing.prerequisites.api.usecases.RetryPrerequisitesNavi
 
 @ContributesBinding(HolderUiScope::class)
 class RetryHolderPrerequisites(orchestrator: Orchestrator.Holder, private val logger: Logger) :
-    RetryPrerequisitesNavigator<HolderSessionState> {
+    RetryPrerequisitesNavigator<HolderDisplayState> {
     override val events: Flow<NavigationEvent> =
-        orchestrator.holderSessionState
+        orchestrator.holderDisplayState
             .mapNotNull { state ->
-                when (state) {
-                    is HolderSessionState.PresentingEngagement ->
+                when (val presentation = state.presentation) {
+                    is HolderPresentation.Engagement ->
                         NavigationEvent.PassedPrerequisites
 
-                    is HolderSessionState.Preflight -> {
-                        if (state.missingPrerequisites.none(
+                    is HolderPresentation.Readiness -> {
+                        if (presentation.missingPrerequisites.none(
                                 MissingPrerequisite::isRecoverable
                             )
                         ) {
