@@ -38,6 +38,6 @@ internal fun PortraitImage(
 }
 
 private fun ByteArray.decodeToImageBitmap(): ImageBitmap? =
-    BitmapFactory.decodeByteArray(this, 0, size)?.asImageBitmap()
+    runCatching { BitmapFactory.decodeByteArray(this, 0, size)?.asImageBitmap() }.getOrNull()
 
 private const val PORTRAIT_SIZE = 200

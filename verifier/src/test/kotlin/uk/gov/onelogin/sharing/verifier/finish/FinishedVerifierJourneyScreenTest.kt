@@ -130,7 +130,10 @@ class FinishedVerifierJourneyScreenTest {
                 }
 
                 assertPortraitIsNotDisplayed()
-                assertAttributeIsDisplayed("portrait", "<${PortraitFixtures.CORRUPT_PNG.size} bytes>")
+                assertAttributeIsDisplayed(
+                    "portrait",
+                    "<${PortraitFixtures.CORRUPT_PNG.size} bytes>"
+                )
             }
         }
 

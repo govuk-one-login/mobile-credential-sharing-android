@@ -49,6 +49,7 @@ private fun decodeIssuerSignedItem(itemBytes: ByteArray): DisplayedAttribute? = 
 
 private fun JsonNode?.toDisplayValue(elementIdentifier: String): DisplayedValue = when {
     this == null || isNull -> DisplayedValue.Text("")
+
     isBinary -> binaryValue().let { bytes ->
         if (elementIdentifier == PORTRAIT && PortraitImageValidator.isSupportedImage(bytes)) {
             DisplayedValue.Image(bytes)
@@ -56,7 +57,9 @@ private fun JsonNode?.toDisplayValue(elementIdentifier: String): DisplayedValue 
             DisplayedValue.Text("<${bytes.size} bytes>")
         }
     }
+
     isValueNode -> DisplayedValue.Text(asText())
+
     else -> DisplayedValue.Text(toString())
 }
 
