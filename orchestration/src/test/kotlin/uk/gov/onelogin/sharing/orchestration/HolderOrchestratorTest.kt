@@ -487,17 +487,17 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Releasing the orchestrator creates a new HolderSession`() = runTest {
+    fun `Releasing the orchestrator creates no new HolderSession`() = runTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         backgroundScope.launch {
             orchestrator.holderSessionState.collect {  }
         }
-        val initialSession = sessionFactory.getCurrentSession()
 
         orchestrator.release()
-        assertEquals(2, sessionFactory.createCount)
-        assert(sessionFactory.getCurrentSession() !== initialSession)
+
+        assertEquals(1, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
     }
 
     @Test
@@ -514,6 +514,106 @@ class HolderOrchestratorTest {
 
             assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
         }
+
+    @Test
+    fun `Releasing the orchestrator with no session is a no op`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator,
+            openSession = false
+        )
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, sessionFactory.createCount)
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a live journey tells the Verifier and releases the session`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(1, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a completed journey does not contact the Verifier`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Cancelled
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a journey that never started does not contact the Verifier`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting after a release creates a new HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+        orchestrator.release()
+        advanceUntilIdle()
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(2, sessionFactory.createCount)
+        assertThat(
+            orchestrator.holderSessionState.value,
+            inPresentingEngagement()
+        )
+    }
 
     @Test
     fun `Starting after a completed journey creates a new HolderSession`() = runTest {

@@ -150,6 +150,9 @@ class HolderOrchestrator(
     }
 
     private fun performPreflightChecks() {
+        // reached via UI through onComplete, possibly after the user has left
+        if (sessions.current == null) return
+
         try {
             prerequisiteGate.evaluatePrerequisites(
                 Prerequisite.BLUETOOTH
@@ -180,7 +183,7 @@ class HolderOrchestrator(
         if (prerequisiteCheck.isEmpty()) {
             safeTransitionTo(HolderSessionState.ReadyToPresent)
 
-            sessions.post {
+            sessions.postFor(currentSession) {
                 peripheralBluetoothTransport.start(
                     serviceUuid = currentContext.sessionUuid
                 )
@@ -269,7 +272,7 @@ class HolderOrchestrator(
             }
         } catch (e: IllegalStateException) {
             consentInFlight = false
-            sessions.post {
+            sessions.postFor(currentSession) {
                 sendTerminationAndFail(e)
             }
         }
@@ -402,7 +405,7 @@ class HolderOrchestrator(
                 encryptCounter = context.encryptCounter
             )
 
-            sessions.post {
+            sessions.postFor(currentSession) {
                 terminateSession(
                     finalState = HolderSessionState.Complete.Success(
                         HolderSessionState.Complete.SuccessReason.Denied
@@ -411,7 +414,7 @@ class HolderOrchestrator(
                 )
             }
         } catch (e: IllegalStateException) {
-            sessions.post {
+            sessions.postFor(currentSession) {
                 sendTerminationAndFail(e)
             }
         }
@@ -425,7 +428,7 @@ class HolderOrchestrator(
         if (sessions.current?.isComplete() != false) return
         signingJob?.cancel()
         consentInFlight = false
-        sessions.post {
+        sessions.postFor(currentSession) {
             terminateSession(
                 finalState = HolderSessionState.Complete.Cancelled,
                 sessionDataToSend = null,
@@ -441,10 +444,21 @@ class HolderOrchestrator(
     override fun reset() = release()
 
     private fun releaseBehaviour() {
+        val session = sessions.current ?: return
+        val state = session.currentState.value
+        val journeyInProgress = state !is HolderSessionState.NotStarted &&
+            state !is HolderSessionState.SendingTermination &&
+            !state.isComplete()
+
+        if (journeyInProgress) {
+            // must run even though session is released
+            sessions.post { holderSessionTerminator.terminate() }
+        }
         engagementTimer.stop()
+        sessionTimer.stop()
         signingJob?.cancel()
         consentInFlight = false
-        sessions.replace()
+        sessions.release()
         logger.debug(
             logTag,
             createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)
@@ -452,14 +466,15 @@ class HolderOrchestrator(
     }
 
     private fun enterGraceWindow() {
-        currentSession.updateEngagementPresentation { it.withoutQr() }
+        val session = currentSession
+        session.updateEngagementPresentation { it.withoutQr() }
         engagementTimer.start(engagementTimingPolicy.graceDelay) {
-            sessions.post { refreshEngagementSession() }.join()
+            sessions.postFor(session) { refreshEngagementSession() }.join()
         }
     }
 
     private suspend fun refreshEngagementSession() {
-        if (sessionState !is HolderSessionState.PresentingEngagement) {
+        if (sessions.current?.currentState?.value !is HolderSessionState.PresentingEngagement) {
             logger.debug(
                 logTag,
                 "Skipping engagement refresh: session is no longer presenting engagement"
@@ -556,7 +571,7 @@ class HolderOrchestrator(
 
             is InboundMessageType.Unknown -> {
                 logger.error(logTag, UNRECOGNISED_MESSAGE, LoggerException(UNRECOGNISED_MESSAGE))
-                sessions.post {
+                sessions.postFor(currentSession) {
                     sendTerminationAndFail(
                         IllegalStateException(UNRECOGNISED_MESSAGE)
                     )
@@ -628,7 +643,7 @@ class HolderOrchestrator(
                         PORTRAIT_POLICY_VIOLATION,
                         IllegalArgumentException(PORTRAIT_POLICY_VIOLATION)
                     )
-                    sessions.post {
+                    sessions.postFor(currentSession) {
                         handlePolicyViolation()
                     }
                     return
@@ -645,19 +660,19 @@ class HolderOrchestrator(
                 return
             }
         } catch (e: ReaderAuthenticationFailure) {
-            sessions.post {
+            sessions.postFor(currentSession) {
                 handleReaderAuthFailure(e)
             }
         } catch (e: DeviceRequestValidationException) {
-            sessions.post {
+            sessions.postFor(currentSession) {
                 handleDeviceRequestValidationFailure(e)
             }
         } catch (e: DeviceRequestDecodingException) {
-            sessions.post {
+            sessions.postFor(currentSession) {
                 handleDeviceRequestFailure(e)
             }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            sessions.post {
+            sessions.postFor(currentSession) {
                 sendTerminationAndFail(e)
             }
         }
@@ -677,7 +692,7 @@ class HolderOrchestrator(
                 message,
                 IllegalStateException(message)
             )
-            sessions.post {
+            sessions.postFor(currentSession) {
                 sendTerminationAndFail(
                     IllegalStateException(
                         "Sequencing violation: message received in state $currentState"
@@ -689,7 +704,7 @@ class HolderOrchestrator(
 
         return (currentContext.keyPair?.private as? ECPrivateKey).also { keypair ->
             if (keypair == null) {
-                sessions.post {
+                sessions.postFor(currentSession) {
                     sendTerminationAndFail(
                         IllegalStateException("Invalid or missing keypair")
                     )
@@ -984,7 +999,7 @@ class HolderOrchestrator(
 
     private fun failWith(message: String, reason: SessionErrorReason) {
         logger.warning(logTag, message)
-        sessions.post {
+        sessions.postFor(currentSession) {
             terminateSession(
                 finalState = HolderSessionState.Complete.Failed(
                     SessionError(message = message, reason = reason)
@@ -996,21 +1011,21 @@ class HolderOrchestrator(
 
     private fun safeTransitionTo(
         state: HolderSessionState,
-        logMessage: String = CANNOT_TRANSITION_TO_STATE.format(
-            sessionState,
-            state
-        ),
+        logMessage: String? = null,
         exceptionWrapper: ((String, Throwable) -> Exception)? = null
     ) {
-        if (sessionState == state) {
+        val session = sessions.current ?: run {
+            logger.debug(logTag, "No active session, ignoring transition to $state")
             return
         }
+        val currentState = session.currentState.value
+        if (currentState == state) { return }
 
         try {
-            currentSession.transitionTo(state)
+            session.transitionTo(state)
             if (state is HolderSessionState.PresentingEngagement) {
                 engagementTimer.start(engagementTimingPolicy.qrVisibleDuration) {
-                    sessions.post{ enterGraceWindow() }.join()
+                    sessions.postFor(session) { enterGraceWindow() }.join()
                 }
             } else {
                 engagementTimer.stop()
@@ -1020,8 +1035,10 @@ class HolderOrchestrator(
             }
             logger.debug(logTag, "$TRANSITION_SUCCESSFUL_TO_STATE $state")
         } catch (exception: IllegalStateException) {
-            val loggedException = exceptionWrapper?.invoke(logMessage, exception) ?: exception
-            logger.error(logTag, logMessage, loggedException)
+            val message =
+                logMessage ?: CANNOT_TRANSITION_TO_STATE.format(currentState, state)
+            val loggedException = exceptionWrapper?.invoke(message, exception) ?: exception
+            logger.error(logTag, message, loggedException)
         }
     }
 
@@ -1101,7 +1118,7 @@ class HolderOrchestrator(
                         )
                     )
                 }
-                sessions.post { terminateSession(finalState) }
+                sessions.postFor(currentSession) { terminateSession(finalState) }
             }
 
             is HolderSessionState.ProcessingEstablishment,
@@ -1121,13 +1138,13 @@ class HolderOrchestrator(
             }
 
             is HolderSessionState.AwaitingVerifierResolution -> {
-                sessions.post {
+                sessions.postFor(currentSession) {
                     terminateSession(finalState = HolderSessionState.Complete.Success())
                 }
             }
 
             else -> {
-                sessions.post {
+                sessions.postFor(currentSession) {
                     terminateSession(finalState = HolderSessionState.Complete.Cancelled)
                 }
             }
