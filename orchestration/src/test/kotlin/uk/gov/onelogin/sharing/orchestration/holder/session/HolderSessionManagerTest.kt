@@ -1,5 +1,6 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import junit.framework.TestCase.assertFalse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -249,5 +250,62 @@ class HolderSessionManagerTest {
         runCurrent()
 
         assertEquals(listOf(1, 2, 3), order)
+    }
+
+    @Test
+    fun `postFor runs when the session is still current`() = runTest {
+        val manager = createManager()
+        val session = checkNotNull(manager.open())
+        var ran = false
+
+        manager.postFor(session) { ran = true }
+        runCurrent()
+
+        assertTrue(ran)
+    }
+
+    @Test
+    fun `postFor skips work for a session released before it starts`() = runTest {
+        val manager = createManager()
+        val session = checkNotNull(manager.open())
+        var ran = false
+
+        manager.postFor(session) { ran = true }
+        manager.release()
+        runCurrent()
+
+        assertFalse(ran)
+    }
+
+    @Test
+    fun `postFor skips work for a session replaced before it starts`() = runTest {
+        val manager = createManager()
+        val session = checkNotNull(manager.open())
+        var ran = false
+
+        manager.postFor(session) { ran = true }
+        manager.replace()
+        runCurrent()
+
+        assertFalse(ran)
+    }
+
+    @Test
+    fun `postFor is not cancelled by a release once started`() = runTest {
+        val manager = createManager()
+        val session = checkNotNull(manager.open())
+        val gate = CompletableDeferred<Unit>()
+        var finished = false
+
+        manager.postFor(session) {
+            gate.await()
+            finished = true
+        }
+        runCurrent()
+        manager.release()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertTrue(finished)
     }
 }

@@ -87,6 +87,14 @@ class HolderSessionManager(
     fun post(block: suspend CoroutineScope.() -> Unit): Job = scope.launch(block = block)
 
     /**
+     * Runs [block] on the session thread, but only if [session] is still current. Once started,
+     * it's not cancelled by release or replace - Use if for work that must complete, e.g.
+     * termination.
+     */
+    fun postFor(session: HolderSession, block: suspend CoroutineScope.() -> Unit): Job =
+        scope.launch { if (current === session) block() }
+
+    /**
      * Runs [block] in the current session's scope. The work is cancelled if teh session is
      * released or replaced.
      */
