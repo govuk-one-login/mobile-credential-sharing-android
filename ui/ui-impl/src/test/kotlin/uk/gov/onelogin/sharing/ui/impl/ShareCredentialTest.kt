@@ -486,6 +486,32 @@ class ShareCredentialTest {
 
     @Test
     @UiThreadTest
+    fun `start is called when there is no session`() = runTest {
+        val orchestrator = FakeOrchestrator()
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = orchestrator
+        )
+
+        composeTestRule.setContent {
+            val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
+                createGraphFactory<HolderUiGraph.Factory>()
+                    .create(presenter.appGraph, presenter.orchestrator)
+            }
+
+            ShareCredential(
+                analyticsLogger = analyticsLogger,
+                orchestrator = orchestrator,
+                holderSessionState = MutableStateFlow(null),
+                viewModelFactory = uiGraph.metroViewModelFactory
+            )
+        }
+
+        composeTestRule.waitUntil { orchestrator.startCount == 1 }
+    }
+
+    @Test
+    @UiThreadTest
     fun `start is not called when state is not NotStarted`(
         @TestParameter(valuesProvider = NonStartedHolderSessionStates::class)
         state: HolderSessionState

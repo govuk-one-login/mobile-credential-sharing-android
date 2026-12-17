@@ -50,12 +50,13 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionErrorReason
  */
 @Composable
 fun MonitorHolderSessionState(
-    holderSessionState: StateFlow<HolderSessionState>,
+    holderSessionState: StateFlow<HolderSessionState?>,
     navController: NavHostController,
     context: Context = LocalContext.current
 ) {
     LaunchedEffect(Unit) {
         holderSessionState
+            .map { it ?: HolderSessionState.NotStarted }
             .ignoreConsentUpdates()
             .map { state ->
                 convertSessionStateToNavigation(

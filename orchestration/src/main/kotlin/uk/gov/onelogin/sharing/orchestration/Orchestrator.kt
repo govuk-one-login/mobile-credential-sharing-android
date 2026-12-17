@@ -25,7 +25,7 @@ interface Orchestrator : Resettable {
     fun cancel()
 
     interface Holder : Orchestrator {
-        val holderSessionState: StateFlow<HolderSessionState>
+        val holderSessionState: StateFlow<HolderSessionState?>
 
         suspend fun confirmConsent()
 
