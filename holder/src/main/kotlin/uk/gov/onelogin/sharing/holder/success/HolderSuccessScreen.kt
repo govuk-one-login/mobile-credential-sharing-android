@@ -26,7 +26,6 @@ import uk.gov.onelogin.sharing.holder.R
 @Composable
 internal fun HolderSuccessScreen(
     modifier: Modifier = Modifier,
-    viewModel: HolderSuccessViewModel = metroViewModel(),
     immediatelyReset: Boolean = false,
     onExitJourney: () -> Unit = {}
 ) {
@@ -34,7 +33,6 @@ internal fun HolderSuccessScreen(
 
     if (immediatelyReset) {
         LaunchedEffect(Unit) {
-            viewModel.reset()
             currentExitJourney()
         }
         return
@@ -43,7 +41,6 @@ internal fun HolderSuccessScreen(
     val scope = rememberCoroutineScope()
     BackHandler(enabled = true) {
         scope.launch {
-            viewModel.reset()
             onExitJourney()
         }
     }

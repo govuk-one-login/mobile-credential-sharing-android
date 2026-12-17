@@ -9,18 +9,14 @@ import org.hamcrest.Matchers.contains
 import uk.gov.logging.analytics.FakeAnalyticsLogger
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorScreenTestData.BUTTON_TEXT
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorScreenTestData.expectedGoBackToDocumentsButtonEvent
-import uk.gov.onelogin.sharing.orchestration.FakeOrchestrator
-import uk.gov.onelogin.sharing.orchestration.FakeOrchestratorMatchers.hasResetCount
 
 class ErrorScreenTemplateViewModelTest {
 
     private val analyticsLogger = FakeAnalyticsLogger()
-    private val orchestrator = FakeOrchestrator()
 
     private val viewModel by lazy {
         ErrorScreenTemplateViewModel(
-            analyticsLogger = analyticsLogger,
-            orchestrator = orchestrator
+            analyticsLogger = analyticsLogger
         )
     }
 
@@ -29,7 +25,6 @@ class ErrorScreenTemplateViewModelTest {
         viewModel.navigationEvent.test {
             viewModel.exit().join()
 
-            assertThat(orchestrator, hasResetCount(1))
             assertThat(
                 expectMostRecentItem(),
                 equalTo(NavigationEvent.ExitJourney)
