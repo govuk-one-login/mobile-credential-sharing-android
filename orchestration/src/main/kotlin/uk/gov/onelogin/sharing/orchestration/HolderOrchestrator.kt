@@ -103,7 +103,7 @@ class HolderOrchestrator(
     sessionDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 ) : Orchestrator.Holder {
     private var transportStateJob: Job? = null
-    private val consentInFlight = AtomicBoolean(false)
+    private var consentInFlight = false
     private var signingJob: Job? = null
     private val sessions = HolderSessionManager(
         parentScope = appCoroutineScope,
@@ -141,7 +141,7 @@ class HolderOrchestrator(
 
     private fun startBehaviour() {
         if (currentSession.isComplete()) {
-            consentInFlight.set(false)
+            consentInFlight = false
             sessions.replace()
             logger.debug(
                 logTag,
@@ -248,10 +248,11 @@ class HolderOrchestrator(
         // Guard against re-entry (e.g. double taps). Because signing now suspends on the
         // consumer's local-auth prompt, the session state remains AwaitingUserConsent until
         // execute() completes, so the state check alone cannot prevent concurrent submissions.
-        if (!consentInFlight.compareAndSet(false, true)) {
+        if (consentInFlight) {
             logger.debug(logTag, "confirmConsent ignored: a submission is already in flight")
             return
         }
+        consentInFlight = true
 
         val state = sessionState as? HolderSessionState.AwaitingUserConsent
         val context = currentContext
@@ -281,7 +282,7 @@ class HolderOrchestrator(
                 signAndRespond(submission, activeSession)
             }
         } catch (e: IllegalStateException) {
-            consentInFlight.set(false)
+            consentInFlight = false
             sessions.post {
                 sendTerminationAndFail(e)
             }
@@ -301,7 +302,7 @@ class HolderOrchestrator(
             // or terminated/cancelled while signing was in progress, the captured document and
             // skDevice no longer belong to the active session, so the response is discarded.
             if (sessions.current !== activeSession || activeSession.isComplete()) {
-                consentInFlight.set(false)
+                consentInFlight = false
                 logger.debug(
                     logTag,
                     "Session changed during signing; discarding stale device response"
@@ -315,7 +316,7 @@ class HolderOrchestrator(
             // Neutral outcome: keep the session active on the consent screen.
             // The user can retry, deny, or cancel.
             val state = sessionState as? HolderSessionState.AwaitingUserConsent
-            consentInFlight.set(false)
+            consentInFlight = false
             activeSession.updateConsentPresentation { it.copy(isBusy = false) }
             logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
         } catch (e: DeviceSignatureException) {
@@ -404,7 +405,7 @@ class HolderOrchestrator(
             }
 
             signingJob?.cancel()
-            consentInFlight.set(false)
+            consentInFlight = false
 
             val skDevice = checkNotNull(context.skDevice) {
                 "Missing skDevice"
@@ -439,7 +440,7 @@ class HolderOrchestrator(
     private fun cancelBehaviour() {
         if (currentSession.isComplete()) return
         signingJob?.cancel()
-        consentInFlight.set(false)
+        consentInFlight = false
         sessions.post {
             terminateSession(
                 finalState = HolderSessionState.Complete.Cancelled,
@@ -456,7 +457,7 @@ class HolderOrchestrator(
     private fun resetBehaviour() {
         engagementTimer.stop()
         signingJob?.cancel()
-        consentInFlight.set(false)
+        consentInFlight = false
         sessions.replace()
         logger.debug(
             logTag,
