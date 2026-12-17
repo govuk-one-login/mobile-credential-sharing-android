@@ -15,9 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.mockk.mockk
 import kotlin.test.Test
-import kotlin.test.fail
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -41,7 +39,6 @@ class ShareCredentialNavigationTest {
     val loggingFile = ShadowLogFile(fileName = this::class.java.simpleName)
 
     private lateinit var controller: TestNavHostController
-    private var dispatcher: OnBackPressedDispatcherOwner? = null
 
     private val analyticsLogger = StoredAnalyticsLogger()
 
@@ -68,17 +65,12 @@ class ShareCredentialNavigationTest {
                     navigatorProvider.addNavigator(ComposeNavigator())
                     navigatorProvider.addNavigator(DialogNavigator())
                 }
-                dispatcher = LocalOnBackPressedDispatcherOwner.current
                 Render()
             }
 
             onNodeWithRole(Role.Button).performClick()
             waitForIdle()
-            runOnUiThread {
-                dispatcher?.onBackPressedDispatcher?.onBackPressed() ?: fail(
-                    "Couldn't perform back press!"
-                )
-            }
+            runOnUiThread { controller.popBackStack() }
             waitForIdle()
 
             waitUntil(

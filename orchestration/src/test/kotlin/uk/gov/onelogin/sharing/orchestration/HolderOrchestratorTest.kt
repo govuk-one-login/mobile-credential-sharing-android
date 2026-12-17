@@ -71,6 +71,7 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.FakeHolderSessionTer
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeInboundMessageClassifier
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionContext
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionImpl
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionManager
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.consentPresentationStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
@@ -112,6 +113,8 @@ import uk.gov.onelogin.sharing.verification.reader.ReaderAuthentication
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationFailure
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationReason
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationResult
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(TestParameterInjector::class)
@@ -193,7 +196,8 @@ class HolderOrchestratorTest {
             FakeAuthenticatedReaderRequestFactory(),
         readerAuthentication: ReaderAuthentication = fakeReaderAuthentication,
         engagementTimer: SessionTimer = FakeSessionTimer(),
-        prerequisiteGate: PrerequisiteGate = gate
+        prerequisiteGate: PrerequisiteGate = gate,
+        openSession: Boolean = true
     ) = HolderOrchestrator(
         logger = logger,
         sessionFactory = sessionFactory,
@@ -211,7 +215,11 @@ class HolderOrchestratorTest {
         trustedReaderCertificates = trustedReaderCertificates,
         authenticatedReaderRequestFactory = authenticatedReaderRequestFactory,
         engagementTimer = engagementTimer,
-        sessionDispatcher = mainDispatcherRule.testDispatcher
+        sessions = HolderSessionManager(
+            parentScope = scope,
+            factory = sessionFactory,
+            dispatcher = mainDispatcherRule.testDispatcher
+        ).apply { if (openSession) open() }
     )
 
     @Test
@@ -459,10 +467,23 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Constructing the orchestrator creates a HolderSession`() = runTest {
+    fun `Constructing the orchestrator creates no HolderSession`() = runTest {
         val sessionFactory = createSessionFactory()
-        createOrchestrator(sessionFactory = sessionFactory)
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory, openSession = false)
+        assertEquals(0, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting the orchestrator creates exactly one HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory, openSession = false)
+
+        orchestrator.start()
+        orchestrator.start()
+
         assertEquals(1, sessionFactory.createCount)
+        assertNotNull(orchestrator.holderSessionState.value)
     }
 
     @Test

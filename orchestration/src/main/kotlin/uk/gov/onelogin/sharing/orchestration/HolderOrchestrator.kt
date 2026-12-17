@@ -7,18 +7,11 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.security.cert.X509Certificate
 import java.security.interfaces.ECPrivateKey
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.stateIn
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothState
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
@@ -84,7 +77,7 @@ import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationResult
 @ContributesBinding(scope = AppScope::class, binding = binding<Orchestrator.Holder>())
 class HolderOrchestrator(
     private val logger: Logger,
-    private val sessionFactory: SessionFactory<HolderSession>,
+    sessionFactory: SessionFactory<HolderSession>,
     private val peripheralBluetoothTransport: PeripheralBluetoothTransport,
     @param:ApplicationScope private val appCoroutineScope: CoroutineScope,
     private val decryptDeviceRequestUseCase: DecryptDeviceRequestUseCase,
@@ -100,16 +93,14 @@ class HolderOrchestrator(
     private val readerAuthentication: ReaderAuthentication,
     private val engagementTimer: SessionTimer = SessionTimerImpl(appCoroutineScope, logger),
     private val engagementTimingPolicy: EngagementTimingPolicy = EngagementTimingPolicy(),
-    sessionDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val sessions: HolderSessionManager = HolderSessionManager(
+        parentScope = appCoroutineScope,
+        factory = sessionFactory
+    )
 ) : Orchestrator.Holder {
     private var transportStateJob: Job? = null
     private var consentInFlight = false
     private var signingJob: Job? = null
-    private val sessions = HolderSessionManager(
-        parentScope = appCoroutineScope,
-        factory = sessionFactory,
-        dispatcher = sessionDispatcher
-    ).apply { open() }
     private val currentSession: HolderSession get() = checkNotNull(sessions.current) {
         "No active Holder session"
     }
@@ -118,14 +109,7 @@ class HolderOrchestrator(
 
     private val postPreflightChecks: () -> Unit = { sessions.post { performPreflightChecks() } }
 
-    override val holderSessionState: StateFlow<HolderSessionState> = sessions.state
-        .filterNotNull()
-        .filterNot { it is HolderSessionState.Complete.Expired }
-        .stateIn(
-            appCoroutineScope,
-            SharingStarted.Eagerly,
-            sessionState
-        )
+    override val holderSessionState: StateFlow<HolderSessionState?> = sessions.state
 
     init {
         transportStateJob = sessions.post {
@@ -140,7 +124,8 @@ class HolderOrchestrator(
     }
 
     private fun startBehaviour() {
-        if (currentSession.isComplete()) {
+        val session = sessions.current ?: checkNotNull(sessions.open())
+        if (session.isComplete()) {
             consentInFlight = false
             sessions.replace()
             logger.debug(
@@ -245,6 +230,7 @@ class HolderOrchestrator(
     }
 
     private fun confirmConsentBehaviour() {
+        if (sessions.current == null) return
         // Guard against re-entry (e.g. double taps). Because signing now suspends on the
         // consumer's local-auth prompt, the session state remains AwaitingUserConsent until
         // execute() completes, so the state check alone cannot prevent concurrent submissions.
@@ -397,6 +383,7 @@ class HolderOrchestrator(
     }
 
     private fun denyConsentBehaviour() {
+        if (sessions.current == null) return
         val state = sessionState
         val context = currentContext
         try {
@@ -438,7 +425,7 @@ class HolderOrchestrator(
     }
 
     private fun cancelBehaviour() {
-        if (currentSession.isComplete()) return
+        if (sessions.current?.isComplete() != false) return
         signingJob?.cancel()
         consentInFlight = false
         sessions.post {
@@ -508,7 +495,7 @@ class HolderOrchestrator(
     private suspend fun handleMdocState(state: PeripheralBluetoothState) {
         logger.debug(logTag, "state = $state")
 
-        val currentState = sessionState
+        val currentState = sessions.current?.currentState?.value ?: return
         when {
             currentState.isComplete() -> "Session already complete, ignoring BLE state"
 
