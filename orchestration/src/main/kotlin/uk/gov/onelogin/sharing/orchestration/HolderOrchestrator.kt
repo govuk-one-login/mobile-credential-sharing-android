@@ -244,13 +244,12 @@ class HolderOrchestrator(
             return
         }
 
-        val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
         val context = currentContext
         try {
-            assert(state is HolderSessionState.AwaitingUserConsent) {
-                "confirmConsent called in an invalid state: $state"
+            val currentState = holderSessionState.value
+            val state = checkNotNull(currentState as? HolderSessionState.AwaitingUserConsent) {
+                "confirmConsent called in an invalid state: $currentState"
             }
-            checkNotNull(state)
             val activeSession = sessionFlow.value
             activeSession.updateConsentPresentation { it.copy(isBusy = true) }
 
