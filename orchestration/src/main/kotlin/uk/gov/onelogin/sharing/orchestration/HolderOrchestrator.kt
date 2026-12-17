@@ -450,11 +450,13 @@ class HolderOrchestrator(
         }
     }
 
-    override fun reset() {
-        sessions.post { resetBehaviour() }
+    override fun release() {
+        sessions.post { releaseBehaviour() }
     }
 
-    private fun resetBehaviour() {
+    override fun reset() = release()
+
+    private fun releaseBehaviour() {
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight = false

@@ -21,6 +21,7 @@ class FakeOrchestrator(
     var startCount: Int = 0,
     var cancelCount: Int = 0,
     var resetCount: Int = 0,
+    var releaseCounter: Int = 0,
     var denyConsentCount: Int = 0,
     private val onConfirmConsent: () -> Unit = {}
 ) : Orchestrator.Holder,
@@ -73,5 +74,9 @@ class FakeOrchestrator(
         startCount = 0
         cancelCount = 0
         resetCount++
+    }
+
+    override fun release() {
+        releaseCounter++
     }
 }

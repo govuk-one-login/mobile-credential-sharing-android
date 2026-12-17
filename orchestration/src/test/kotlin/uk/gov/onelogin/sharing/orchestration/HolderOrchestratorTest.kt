@@ -466,7 +466,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Resetting the orchestrator creates a new HolderSession`() = runTest {
+    fun `Releasing the orchestrator creates a new HolderSession`() = runTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         backgroundScope.launch {
@@ -474,13 +474,13 @@ class HolderOrchestratorTest {
         }
         val initialSession = sessionFactory.getCurrentSession()
 
-        orchestrator.reset()
+        orchestrator.release()
         assertEquals(2, sessionFactory.createCount)
         assert(sessionFactory.getCurrentSession() !== initialSession)
     }
 
     @Test
-    fun `Resetting the orchestrator wipes the previous HolderSession context`() =
+    fun `Releasing the orchestrator wipes the previous HolderSession context`() =
         runTest {
             val sessionFactory = createSessionFactory()
             val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
@@ -489,7 +489,7 @@ class HolderOrchestratorTest {
             }
             val initialSession = sessionFactory.getCurrentSession()
 
-            orchestrator.reset()
+            orchestrator.release()
 
             assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
         }
@@ -1127,7 +1127,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `reset during signing discards the stale device response`() = runTest {
+    fun `release during signing discards the stale device response`() = runTest {
         val consentGate = CompletableDeferred<Unit>()
         val fakeCryptoService = FakeHolderCryptoService()
         fakeCryptoService.encryptedToReturn = byteArrayOf(0x05, 0x06)
@@ -1153,7 +1153,7 @@ class HolderOrchestratorTest {
         assertThat(orchestrator.holderSessionState.value, isAwaitingUserConsent())
 
         // Reset replaces the session while signing is in flight.
-        orchestrator.reset()
+        orchestrator.release()
         advanceUntilIdle()
 
         // Releasing the gate must not produce a device response on the new session.
