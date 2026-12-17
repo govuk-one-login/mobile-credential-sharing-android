@@ -31,7 +31,8 @@ fun TestAppScreen(
     modifier: Modifier = Modifier,
     viewModel: TestAppViewModel = hiltViewModel(),
     onStartHolderJourney: () -> Unit = {},
-    onStartVerifierJourney: () -> Unit = {}
+    onStartVerifierJourney: () -> Unit = {},
+    onStartWalkthrough: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     val currentOnStartHolderJourney by rememberUpdatedState(onStartHolderJourney)
@@ -71,28 +72,33 @@ fun TestAppScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            OutlinedButton(
-                onClick = {
-                    coroutineScope.launch {
-                        viewModel.update(NavigationEvent.Holder)
-                    }
-                },
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(stringResource(R.string.holder))
+            TestAppButton(text = stringResource(R.string.holder)) {
+                coroutineScope.launch {
+                    viewModel.update(NavigationEvent.Holder)
+                }
             }
 
-            OutlinedButton(
-                onClick = {
-                    coroutineScope.launch {
-                        viewModel.update(NavigationEvent.Verifier)
-                    }
-                },
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(stringResource(R.string.verifier))
+            TestAppButton(text = stringResource(R.string.verifier)) {
+                coroutineScope.launch {
+                    viewModel.update(NavigationEvent.Verifier)
+                }
             }
+
+            TestAppButton(
+                text = stringResource(R.string.walkthrough),
+                onClick = onStartWalkthrough
+            )
         }
+    }
+}
+
+@Composable
+private fun TestAppButton(text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.padding(16.dp)
+    ) {
+        Text(text)
     }
 }
 

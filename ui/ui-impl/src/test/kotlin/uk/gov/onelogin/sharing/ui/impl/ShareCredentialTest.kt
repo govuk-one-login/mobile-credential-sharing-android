@@ -686,9 +686,11 @@ class ShareCredentialTest {
                 .create(presenter.appGraph, presenter.orchestrator)
         }
         val context = LocalContext.current
-        controller = TestNavHostController(context).apply {
-            navigatorProvider.addNavigator(ComposeNavigator())
-            navigatorProvider.addNavigator(DialogNavigator())
+        controller = remember {
+            TestNavHostController(context).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+                navigatorProvider.addNavigator(DialogNavigator())
+            }
         }
         val orchestrator = uiGraph.holderOrchestrator()
 

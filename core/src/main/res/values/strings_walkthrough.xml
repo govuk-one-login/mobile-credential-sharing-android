@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkthrough_close">Close</string>
+    <string name="walkthrough_done">Done</string>
+    <string name="walkthrough_next">Next</string>
+    <string name="walkthrough_step_indicator">%1$d of %2$d</string>
+</resources>
