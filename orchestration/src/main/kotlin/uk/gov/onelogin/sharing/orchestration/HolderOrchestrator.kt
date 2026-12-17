@@ -304,7 +304,6 @@ class HolderOrchestrator(
         } catch (e: CredentialSigningException.Recoverable) {
             // Neutral outcome: keep the session active on the consent screen.
             // The user can retry, deny, or cancel.
-            val state = holderSessionState.value as? HolderSessionState.AwaitingUserConsent
             consentInFlight.set(false)
             activeSession.updateConsentPresentation { it.copy(isBusy = false) }
             logger.debug(logTag, "$SIGNING_CANCELLED ${e.message ?: ""}".trimEnd())
