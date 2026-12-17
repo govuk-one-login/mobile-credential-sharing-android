@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothState
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothStateException
@@ -196,7 +195,7 @@ class HolderOrchestrator(
         if (prerequisiteCheck.isEmpty()) {
             safeTransitionTo(HolderSessionState.ReadyToPresent)
 
-            appCoroutineScope.launch {
+            sessions.post {
                 peripheralBluetoothTransport.start(
                     serviceUuid = currentContext.sessionUuid
                 )
@@ -278,12 +277,12 @@ class HolderOrchestrator(
                 skDevice = checkNotNull(context.skDevice) { "Missing skDevice" }
             )
 
-            signingJob = appCoroutineScope.launch {
+            signingJob = sessions.launch {
                 signAndRespond(submission, activeSession)
             }
         } catch (e: IllegalStateException) {
             consentInFlight.set(false)
-            appCoroutineScope.launch {
+            sessions.post {
                 sendTerminationAndFail(e)
             }
         }
@@ -301,7 +300,7 @@ class HolderOrchestrator(
             // The signing prompt can suspend for a long time. If the session was reset (replaced)
             // or terminated/cancelled while signing was in progress, the captured document and
             // skDevice no longer belong to the active session, so the response is discarded.
-            if (currentSession !== activeSession || activeSession.isComplete()) {
+            if (sessions.current !== activeSession || activeSession.isComplete()) {
                 consentInFlight.set(false)
                 logger.debug(
                     logTag,
@@ -418,7 +417,7 @@ class HolderOrchestrator(
                 encryptCounter = context.encryptCounter
             )
 
-            appCoroutineScope.launch {
+            sessions.post {
                 terminateSession(
                     finalState = HolderSessionState.Complete.Success(
                         HolderSessionState.Complete.SuccessReason.Denied
@@ -427,7 +426,7 @@ class HolderOrchestrator(
                 )
             }
         } catch (e: IllegalStateException) {
-            appCoroutineScope.launch {
+            sessions.post {
                 sendTerminationAndFail(e)
             }
         }
@@ -441,7 +440,7 @@ class HolderOrchestrator(
         if (currentSession.isComplete()) return
         signingJob?.cancel()
         consentInFlight.set(false)
-        appCoroutineScope.launch {
+        sessions.post {
             terminateSession(
                 finalState = HolderSessionState.Complete.Cancelled,
                 sessionDataToSend = null,
@@ -495,7 +494,7 @@ class HolderOrchestrator(
     }
 
     private fun stopAdvertising(sendEndCommand: Boolean) {
-        appCoroutineScope.launch {
+        sessions.post {
             peripheralBluetoothTransport.stop(
                 sendEndCommand = sendEndCommand
             )
@@ -527,7 +526,7 @@ class HolderOrchestrator(
                 sessionTimer.start(INACTIVITY_TIMEOUT) { cancel() }
 
                 safeTransitionTo(HolderSessionState.ProcessingEstablishment())
-                appCoroutineScope.launch {
+                sessions.post {
                     peripheralBluetoothTransport.stopAdvertising()
                 }
                 logger.debug(logTag, "Mdoc - Connected: ${state.address}")
@@ -570,7 +569,7 @@ class HolderOrchestrator(
 
             is InboundMessageType.Unknown -> {
                 logger.error(logTag, UNRECOGNISED_MESSAGE, LoggerException(UNRECOGNISED_MESSAGE))
-                appCoroutineScope.launch {
+                sessions.post {
                     sendTerminationAndFail(
                         IllegalStateException(UNRECOGNISED_MESSAGE)
                     )
@@ -642,36 +641,36 @@ class HolderOrchestrator(
                         PORTRAIT_POLICY_VIOLATION,
                         IllegalArgumentException(PORTRAIT_POLICY_VIOLATION)
                     )
-                    appCoroutineScope.launch {
+                    sessions.post {
                         handlePolicyViolation()
                     }
                     return
                 }
 
                 val requestedDocType = deviceRequest.docRequests.first().itemsRequest.docType
-                appCoroutineScope.launch {
+                sessions.launch {
                     requestAndValidateCredential(requestedDocType, deviceRequest)
                 }
             } else {
-                appCoroutineScope.launch {
+                sessions.launch {
                     processReaderAuthenticationAndCredentials(deviceRequest)
                 }
                 return
             }
         } catch (e: ReaderAuthenticationFailure) {
-            appCoroutineScope.launch {
+            sessions.post {
                 handleReaderAuthFailure(e)
             }
         } catch (e: DeviceRequestValidationException) {
-            appCoroutineScope.launch {
+            sessions.post {
                 handleDeviceRequestValidationFailure(e)
             }
         } catch (e: DeviceRequestDecodingException) {
-            appCoroutineScope.launch {
+            sessions.post {
                 handleDeviceRequestFailure(e)
             }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            appCoroutineScope.launch {
+            sessions.post {
                 sendTerminationAndFail(e)
             }
         }
@@ -691,7 +690,7 @@ class HolderOrchestrator(
                 message,
                 IllegalStateException(message)
             )
-            appCoroutineScope.launch {
+            sessions.post {
                 sendTerminationAndFail(
                     IllegalStateException(
                         "Sequencing violation: message received in state $currentState"
@@ -703,7 +702,7 @@ class HolderOrchestrator(
 
         return (currentContext.keyPair?.private as? ECPrivateKey).also { keypair ->
             if (keypair == null) {
-                appCoroutineScope.launch {
+                sessions.post {
                     sendTerminationAndFail(
                         IllegalStateException("Invalid or missing keypair")
                     )
@@ -998,7 +997,7 @@ class HolderOrchestrator(
 
     private fun failWith(message: String, reason: SessionErrorReason) {
         logger.warning(logTag, message)
-        appCoroutineScope.launch {
+        sessions.post {
             terminateSession(
                 finalState = HolderSessionState.Complete.Failed(
                     SessionError(message = message, reason = reason)
@@ -1115,7 +1114,7 @@ class HolderOrchestrator(
                         )
                     )
                 }
-                appCoroutineScope.launch { terminateSession(finalState) }
+                sessions.post { terminateSession(finalState) }
             }
 
             is HolderSessionState.ProcessingEstablishment,
@@ -1135,13 +1134,13 @@ class HolderOrchestrator(
             }
 
             is HolderSessionState.AwaitingVerifierResolution -> {
-                appCoroutineScope.launch {
+                sessions.post {
                     terminateSession(finalState = HolderSessionState.Complete.Success())
                 }
             }
 
             else -> {
-                appCoroutineScope.launch {
+                sessions.post {
                     terminateSession(finalState = HolderSessionState.Complete.Cancelled)
                 }
             }
