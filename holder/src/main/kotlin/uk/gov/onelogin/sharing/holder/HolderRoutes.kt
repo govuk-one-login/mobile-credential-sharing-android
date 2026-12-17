@@ -11,6 +11,7 @@ import uk.gov.onelogin.sharing.holder.awaitingresolution.AwaitingVerifierResolut
 import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenNavigationExt.configureHolderUserCancellationScreen
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentNavigationExt.configureHolderConsentScreen
 import uk.gov.onelogin.sharing.holder.error.generic.GenericHolderErrorNavigationExt.configureGenericHolderError
+import uk.gov.onelogin.sharing.holder.error.readerauth.ReaderAuthErrorNavigationExt.configureReaderAuthError
 import uk.gov.onelogin.sharing.holder.error.unfulfillable.UnfulfillableErrorNavigationExt.configureUnfulfillableErrorRoute
 import uk.gov.onelogin.sharing.holder.getreadytoshare.GetReadyToShareNavigationExt.configureGetReadyToShare
 import uk.gov.onelogin.sharing.holder.loading.LoadingNavigationExt.configureLoadingScreen
@@ -48,6 +49,7 @@ data object HolderRoutes {
             configureHolderSuccessScreen()
             configureHolderUserCancellationScreen()
             configureUnfulfillableErrorRoute()
+            configureReaderAuthError()
         }
     }
 }
