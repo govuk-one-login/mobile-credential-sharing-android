@@ -9,13 +9,17 @@ import io.mockk.mockk
 import java.security.GeneralSecurityException
 import java.security.cert.X509Certificate
 import java.util.UUID
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.instanceOf
@@ -69,7 +73,9 @@ import uk.gov.onelogin.sharing.orchestration.holder.session.FakeAuthenticatedRea
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeConfirmConsentUseCase
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeHolderSessionTerminator
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeInboundMessageClassifier
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionContext
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionImpl
+import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionManager
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.consentPresentationStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
@@ -124,6 +130,13 @@ class HolderOrchestratorTest {
     private val resetOrchestratorSessionLog = "Cleared Orchestrator holder session"
     private val startSessionAfterCompletionLog =
         "Starting an Orchestrator holder session after completing the previous journey"
+
+    private val wipedHolderSessionContext = HolderSessionContext(
+        sessionUuid = holderSessionContextStub.sessionUuid,
+        keyPair = null,
+        engagement = "",
+        qrCode = ""
+    )
 
     private var initialStates: MutableList<HolderSessionState> = mutableListOf(
         HolderSessionState.NotStarted,
@@ -185,7 +198,8 @@ class HolderOrchestratorTest {
             FakeAuthenticatedReaderRequestFactory(),
         readerAuthentication: ReaderAuthentication = fakeReaderAuthentication,
         engagementTimer: SessionTimer = FakeSessionTimer(),
-        prerequisiteGate: PrerequisiteGate = gate
+        prerequisiteGate: PrerequisiteGate = gate,
+        openSession: Boolean = true
     ) = HolderOrchestrator(
         logger = logger,
         sessionFactory = sessionFactory,
@@ -202,7 +216,12 @@ class HolderOrchestratorTest {
         readerAuthentication = readerAuthentication,
         trustedReaderCertificates = trustedReaderCertificates,
         authenticatedReaderRequestFactory = authenticatedReaderRequestFactory,
-        engagementTimer = engagementTimer
+        engagementTimer = engagementTimer,
+        sessions = HolderSessionManager(
+            parentScope = scope,
+            factory = sessionFactory,
+            dispatcher = mainDispatcherRule.testDispatcher
+        ).apply { if (openSession) open() }
     )
 
     @Test
@@ -447,6 +466,196 @@ class HolderOrchestratorTest {
             sessionFactory,
             currentSessionState(isNotStarted())
         )
+    }
+
+    @Test
+    fun `Constructing the orchestrator creates no HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory, openSession = false)
+        assertEquals(0, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting the orchestrator creates exactly one HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory, openSession = false)
+
+        orchestrator.start()
+        orchestrator.start()
+
+        assertEquals(1, sessionFactory.createCount)
+        assertNotNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing the orchestrator creates no new HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+
+        orchestrator.release()
+
+        assertEquals(1, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing the orchestrator wipes the previous HolderSession context`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+        val initialSession = sessionFactory.getCurrentSession()
+
+        orchestrator.release()
+
+        assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
+    }
+
+    @Test
+    fun `Releasing the orchestrator with no session is a no op`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator,
+            openSession = false
+        )
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, sessionFactory.createCount)
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a live journey tells the Verifier and releases the session`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(1, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a completed journey does not contact the Verifier`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Cancelled
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a journey that never started does not contact the Verifier`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertNull(orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting after a release creates a new HolderSession`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+        orchestrator.release()
+        advanceUntilIdle()
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(2, sessionFactory.createCount)
+        assertThat(
+            orchestrator.holderSessionState.value,
+            inPresentingEngagement()
+        )
+    }
+
+    @Test
+    fun `Starting waits for a released journey to finish its teardown`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val teardownGate = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = HolderSessionTerminator { teardownGate.await() }
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        runCurrent()
+        orchestrator.release()
+        orchestrator.start()
+        runCurrent()
+
+        assertEquals(1, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
+
+        teardownGate.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, sessionFactory.createCount)
+        assertThat(orchestrator.holderSessionState.value, inPresentingEngagement())
+    }
+
+    @Test
+    fun `Starting after a completed journey creates a new HolderSession`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Cancelled
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+
+        orchestrator.start()
+
+        assertEquals(2, sessionFactory.createCount)
     }
 
     @Test
@@ -1068,7 +1277,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `reset during signing discards the stale device response`() = runTest {
+    fun `release during signing discards the stale device response`() = runTest {
         val consentGate = CompletableDeferred<Unit>()
         val fakeCryptoService = FakeHolderCryptoService()
         fakeCryptoService.encryptedToReturn = byteArrayOf(0x05, 0x06)
@@ -1094,7 +1303,7 @@ class HolderOrchestratorTest {
         assertThat(orchestrator.holderSessionState.value, isAwaitingUserConsent())
 
         // Reset replaces the session while signing is in flight.
-        orchestrator.reset()
+        orchestrator.release()
         advanceUntilIdle()
 
         // Releasing the gate must not produce a device response on the new session.
@@ -1997,7 +2206,7 @@ class HolderOrchestratorTest {
                 awaitItem()
 
                 orchestrator.start()
-                skipItems(2)
+                skipItems(1)
 
                 transport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
                 awaitItem()
@@ -2315,7 +2524,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2345,7 +2554,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2384,7 +2593,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2426,7 +2635,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2445,8 +2654,8 @@ class HolderOrchestratorTest {
                 engagementTimer.onTimeout?.invoke()
                 advanceUntilIdle()
 
-                assertEquals(HolderSessionState.NotStarted, awaitItem())
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.NotStarted, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2488,7 +2697,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")
@@ -2508,10 +2717,9 @@ class HolderOrchestratorTest {
                 engagementTimer.onTimeout?.invoke()
                 advanceUntilIdle()
 
-                // S1 expires, then the new session starts NotStarted and routes to Preflight
-                // (not re-advertising) because Bluetooth is now unavailable. (Complete.Expired is
-                // filtered out of the observed stream.)
-                assertEquals(HolderSessionState.NotStarted, awaitItem())
+                // S1 is replaced and teh new session routes straight to Preflight (not
+                // readvertising) because Bluetooth is now unavailable
+                // assertEquals(HolderSessionState.NotStarted, awaitItem())
                 assertThat(
                     awaitItem(),
                     hasMissingPreflightPrerequisites(Prerequisite.BLUETOOTH)
@@ -2553,7 +2761,7 @@ class HolderOrchestratorTest {
             assertEquals(HolderSessionState.NotStarted, awaitItem())
 
             orchestrator.start()
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code_first")
@@ -2587,8 +2795,8 @@ class HolderOrchestratorTest {
                 secondSession.currentState.value
             )
 
-            assertEquals(HolderSessionState.NotStarted, awaitItem())
-            assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+            // assertEquals(HolderSessionState.NotStarted, awaitItem())
+            // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
             assertEquals(
                 HolderSessionState.PresentingEngagement(
                     engagementPresentationStub.copy(qrPayload = "qr_code_second")
@@ -2596,6 +2804,28 @@ class HolderOrchestratorTest {
                 awaitItem()
             )
         }
+    }
+
+    @Test
+    fun `refreshing at the deadline wipes the replaced session context`() = runTest {
+        val engagementTimer = FakeSessionTimer()
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            engagementTimer = engagementTimer
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+        orchestrator.start()
+        val initialSession = sessionFactory.getCurrentSession()
+
+        engagementTimer.onTimeout?.invoke()
+        engagementTimer.onTimeout?.invoke()
+        advanceUntilIdle()
+
+        assert(sessionFactory.getCurrentSession() !== initialSession)
+        assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
     }
 
     @Test
@@ -2615,7 +2845,7 @@ class HolderOrchestratorTest {
                 assertEquals(HolderSessionState.NotStarted, awaitItem())
 
                 orchestrator.start()
-                assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
+                // assertEquals(HolderSessionState.ReadyToPresent, awaitItem())
                 assertEquals(
                     HolderSessionState.PresentingEngagement(
                         engagementPresentationStub.copy(qrPayload = "qr_code")

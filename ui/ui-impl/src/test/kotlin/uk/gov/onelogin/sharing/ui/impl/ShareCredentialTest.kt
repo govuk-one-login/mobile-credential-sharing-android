@@ -47,6 +47,7 @@ import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
 
+@Suppress("LargeClass")
 @RunWith(RobolectricTestParameterInjector::class)
 class ShareCredentialTest {
     @get:Rule
@@ -480,6 +481,32 @@ class ShareCredentialTest {
 
         composeTestRule.setContent { ShareCredential(component = presenter) }
         composeTestRule.waitForIdle()
+
+        composeTestRule.waitUntil { orchestrator.startCount == 1 }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `start is called when there is no session`() = runTest {
+        val orchestrator = FakeOrchestrator()
+        val presenter = FakeCredentialPresenter(
+            appGraph = appGraph,
+            orchestrator = orchestrator
+        )
+
+        composeTestRule.setContent {
+            val uiGraph = remember(presenter.appGraph, presenter.orchestrator) {
+                createGraphFactory<HolderUiGraph.Factory>()
+                    .create(presenter.appGraph, presenter.orchestrator)
+            }
+
+            ShareCredential(
+                analyticsLogger = analyticsLogger,
+                orchestrator = orchestrator,
+                holderSessionState = MutableStateFlow(null),
+                viewModelFactory = uiGraph.metroViewModelFactory
+            )
+        }
 
         composeTestRule.waitUntil { orchestrator.startCount == 1 }
     }

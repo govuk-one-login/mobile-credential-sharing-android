@@ -90,11 +90,11 @@ private fun logCloseButtonEvent(analyticsLogger: AnalyticsLogger) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 internal fun ShareCredential(
     analyticsLogger: AnalyticsLogger,
     orchestrator: Orchestrator.Holder,
-    holderSessionState: StateFlow<HolderSessionState>,
+    holderSessionState: StateFlow<HolderSessionState?>,
     viewModelFactory: MetroViewModelFactory,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -102,7 +102,8 @@ internal fun ShareCredential(
     uiDispatcher: CoroutineContext = Dispatchers.Main
 ) {
     val scope = rememberCoroutineScope { defaultDispatcher }
-    val state: HolderSessionState by holderSessionState.collectAsStateWithLifecycle()
+    val sessionState: HolderSessionState? by holderSessionState.collectAsStateWithLifecycle()
+    val state: HolderSessionState = sessionState ?: HolderSessionState.NotStarted
 
     val animationScope = rememberCoroutineScope()
     val dismissOffset = remember { Animatable(0f) }
@@ -142,19 +143,18 @@ internal fun ShareCredential(
 
     DisposableEffect(Unit) {
         scope.launch {
-            if (holderSessionState.value is HolderSessionState.NotStarted) {
+            val current = holderSessionState.value
+            if (current == null || current is HolderSessionState.NotStarted) {
                 orchestrator.start()
             }
         }
 
         onDispose {
-            scope.launch {
-                orchestrator.reset()
-                Log.d(
-                    "ShareCredential",
-                    "Reset orchestrator due to UI leaving the composition"
-                )
-            }
+            orchestrator.reset()
+            Log.d(
+                "ShareCredential",
+                "Reset orchestrator due to UI leaving the composition"
+            )
         }
     }
 

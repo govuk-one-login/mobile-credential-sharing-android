@@ -31,7 +31,6 @@ import uk.gov.onelogin.sharing.holder.cancellation.HolderCancellationScreenRoute
 import uk.gov.onelogin.sharing.holder.consent.HolderConsentRoute
 import uk.gov.onelogin.sharing.holder.prerequisites.HolderPrerequisitesRoute
 import uk.gov.onelogin.sharing.holder.qrcode.QrCodeRoute
-import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionState
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.awaitingUserConsentStub
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSessionStateStubs.engagementPresentationStub
@@ -283,6 +282,47 @@ class MonitorHolderSessionStateTest {
             waitUntil(timeoutMillis = 5_000) {
                 controller.currentDestination?.route ==
                     HolderCancellationScreenRoute::class.qualifiedName
+            }
+        }
+    }
+
+    @Test
+    @UiThreadTest
+    fun `No session navigates the same way as NotStarted`() = runTest {
+        val sessionState = MutableStateFlow<HolderSessionState?>(awaitingUserConsentStub)
+
+        composeTestRule.run {
+            setContent {
+                val localContext = LocalContext.current
+                controller = remember {
+                    TestNavHostController(localContext).apply {
+                        navigatorProvider.addNavigator(ComposeNavigator())
+                        navigatorProvider.addNavigator(DialogNavigator())
+                    }
+                }
+
+                NavHost(navController = controller, startDestination = HolderRoutes) {
+                    navigation<HolderRoutes>(startDestination = HolderPrerequisitesRoute) {
+                        composable<HolderPrerequisitesRoute> {}
+                        composable<HolderConsentRoute> {}
+                    }
+                }
+
+                MonitorHolderSessionState(
+                    holderSessionState = sessionState,
+                    navController = controller
+                )
+            }
+
+            waitUntil(5_000) {
+                controller.currentDestination?.route == HolderConsentRoute::class.qualifiedName
+            }
+
+            sessionState.value = null
+
+            waitUntil(5_000) {
+                controller.currentDestination?.route ==
+                    HolderPrerequisitesRoute::class.qualifiedName
             }
         }
     }
