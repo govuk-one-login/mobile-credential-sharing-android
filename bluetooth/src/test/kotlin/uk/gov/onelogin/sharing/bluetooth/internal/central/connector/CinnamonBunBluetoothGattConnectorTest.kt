@@ -17,6 +17,7 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.bluetooth.internal.central.FakeClientEventEmitter
 import uk.gov.onelogin.sharing.bluetooth.internal.central.GattClientCallback
 import uk.gov.onelogin.sharing.bluetooth.internal.util.MainDispatcherRule
@@ -70,7 +71,8 @@ class CinnamonBunBluetoothGattConnectorTest {
 
     private fun performJourney(
         allowAutoConnection: Boolean = false,
-        callback: GattClientCallback = GattClientCallback(FakeClientEventEmitter()),
+        callback: GattClientCallback =
+            GattClientCallback(FakeClientEventEmitter(), MemorisedLogger()),
         transport: Int = BluetoothDevice.TRANSPORT_LE
     ): BluetoothGatt? = connector.connect(
         allowAutoConnection = allowAutoConnection,

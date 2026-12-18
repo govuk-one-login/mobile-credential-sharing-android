@@ -5,11 +5,31 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.os.Build
+import uk.gov.logging.api.v3.Logger
+import uk.gov.onelogin.sharing.bluetooth.internal.core.GattStatus
+import uk.gov.onelogin.sharing.core.logger.logTag
 
-internal class GattClientCallback(private val gattEventEmitter: GattClientEventEmitter) :
-    BluetoothGattCallback() {
+internal class GattClientCallback(
+    private val gattEventEmitter: GattClientEventEmitter,
+    private val logger: Logger
+) : BluetoothGattCallback() {
+
+    /** Logs every callback status; non-success statuses are logged as errors. */
+    private fun logStatus(callback: String, status: Int, extra: String = "") {
+        GattStatus.log(
+            logger,
+            logTag,
+            status,
+            "$callback: status=${GattStatus.describe(status)}$extra"
+        )
+    }
 
     override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        logStatus(
+            "onConnectionStateChange",
+            status,
+            ", newState=${GattStatus.describeState(newState)}"
+        )
         gattEventEmitter.emit(
             GattEvent.ConnectionStateChange(
                 gatt,
@@ -20,6 +40,7 @@ internal class GattClientCallback(private val gattEventEmitter: GattClientEventE
     }
 
     override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+        logStatus("onServicesDiscovered", status)
         gattEventEmitter.emit(
             GattEvent.ServicesDiscovered(
                 gatt,
@@ -29,6 +50,7 @@ internal class GattClientCallback(private val gattEventEmitter: GattClientEventE
     }
 
     override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+        logStatus("onMtuChanged", status, ", mtu=$mtu")
         gattEventEmitter.emit(
             GattEvent.MtuChange(
                 gatt,
@@ -43,6 +65,7 @@ internal class GattClientCallback(private val gattEventEmitter: GattClientEventE
         characteristic: BluetoothGattCharacteristic,
         status: Int
     ) {
+        logStatus("onCharacteristicWrite", status, ", uuid=${characteristic.uuid}")
         gattEventEmitter.emit(
             GattEvent.CharacteristicWrite(
                 gatt,
@@ -87,6 +110,7 @@ internal class GattClientCallback(private val gattEventEmitter: GattClientEventE
         descriptor: BluetoothGattDescriptor,
         status: Int
     ) {
+        logStatus("onDescriptorWrite", status, ", uuid=${descriptor.uuid}")
         gattEventEmitter.emit(
             GattEvent.DescriptorWrite(
                 gatt = gatt,

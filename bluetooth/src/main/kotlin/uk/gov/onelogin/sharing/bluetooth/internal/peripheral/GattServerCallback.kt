@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import uk.gov.logging.api.v3.Logger
+import uk.gov.onelogin.sharing.bluetooth.internal.core.GattStatus
 import uk.gov.onelogin.sharing.core.logger.logTag
 
 internal class GattServerCallback(
@@ -14,8 +15,13 @@ internal class GattServerCallback(
 ) : BluetoothGattServerCallback() {
     override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
         logger.debug(logTag, "Address: ${device.address}")
-        logger.debug(logTag, "Status: $status")
-        logger.debug(logTag, "NewState: $newState")
+        GattStatus.log(
+            logger,
+            logTag,
+            status,
+            "Status: ${GattStatus.describe(status)}, " +
+                "NewState: ${GattStatus.describeState(newState)}"
+        )
         gatGattEventEmitter.emit(
             GattServerCallbackEvent.ConnectionStateChange(
                 status,
@@ -97,6 +103,12 @@ internal class GattServerCallback(
     }
 
     override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+        GattStatus.log(
+            logger,
+            logTag,
+            status,
+            "onServiceAdded: status=${GattStatus.describe(status)}"
+        )
         gatGattEventEmitter.emit(
             GattServerCallbackEvent.ServiceAdded(status, service)
         )
@@ -110,6 +122,12 @@ internal class GattServerCallback(
     }
 
     override fun onNotificationSent(device: BluetoothDevice?, status: Int) {
+        GattStatus.log(
+            logger,
+            logTag,
+            status,
+            "onNotificationSent: device=${device?.address}, status=${GattStatus.describe(status)}"
+        )
         gatGattEventEmitter.emit(GattServerCallbackEvent.NotificationSent(device, status))
     }
 }
