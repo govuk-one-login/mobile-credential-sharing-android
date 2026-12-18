@@ -13,9 +13,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.instanceOf
@@ -613,6 +615,34 @@ class HolderOrchestratorTest {
             orchestrator.holderSessionState.value,
             inPresentingEngagement()
         )
+    }
+
+    @Test
+    fun `Starting waits for a released journey to finish its teardown`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val teardownGate = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = HolderSessionTerminator { teardownGate.await() }
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        runCurrent()
+        orchestrator.release()
+        orchestrator.start()
+        runCurrent()
+
+        assertEquals(1, sessionFactory.createCount)
+        assertNull(orchestrator.holderSessionState.value)
+
+        teardownGate.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, sessionFactory.createCount)
+        assertThat(orchestrator.holderSessionState.value, inPresentingEngagement())
     }
 
     @Test

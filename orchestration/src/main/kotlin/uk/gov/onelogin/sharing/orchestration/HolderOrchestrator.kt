@@ -101,6 +101,7 @@ class HolderOrchestrator(
     private var transportStateJob: Job? = null
     private var consentInFlight = false
     private var signingJob: Job? = null
+    private var teardownJob: Job? = null
     private val currentSession: HolderSession get() = checkNotNull(sessions.current) {
         "No active Holder session"
     }
@@ -123,7 +124,11 @@ class HolderOrchestrator(
         sessions.post { startBehaviour() }
     }
 
-    private fun startBehaviour() {
+    private suspend fun startBehaviour() {
+        // don't start advertising if a released journey is still stopping bluetooth
+        teardownJob?.join()
+        teardownJob = null
+
         val session = sessions.current ?: checkNotNull(sessions.open())
         if (session.isComplete()) {
             consentInFlight = false
@@ -452,7 +457,7 @@ class HolderOrchestrator(
 
         if (journeyInProgress) {
             // must run even though session is released
-            sessions.post { holderSessionTerminator.terminate() }
+            teardownJob = sessions.post { holderSessionTerminator.terminate() }
         }
         engagementTimer.stop()
         sessionTimer.stop()
