@@ -1,6 +1,7 @@
 package uk.gov.onelogin.sharing.orchestration.verifier.session
 
 import kotlin.reflect.KClass
+import kotlin.time.Duration
 import uk.gov.onelogin.sharing.core.Completable
 import uk.gov.onelogin.sharing.core.UserCancellable
 import uk.gov.onelogin.sharing.models.mdoc.sessionEstablishment.deviceResponse.DeviceResponse
@@ -90,8 +91,12 @@ sealed class VerifierSessionState :
         /**
          * The User has completed a digital credential verification journey without un-resolvable
          * errors occurring.
+         *
+         * @param data The verified response from the holder device.
+         * @param transferDuration How long the data transfer took, from sending the request until
+         * the full response arrived. `null` when it wasn't measured.
          */
-        data class Success(val data: DeviceResponse) :
+        data class Success(val data: DeviceResponse, val transferDuration: Duration? = null) :
             Complete("Successful journey"),
             Iterable<VerifiableDocument.WithPresentation> by data {
             val size: Int = data.documents!!.size

@@ -21,6 +21,12 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
         "Unexpected exit journey call count! Actual: $hasExitedJourneyCount"
     ) { expectedCount.matches(hasExitedJourneyCount) }
 
+    fun assertDataTransferIsDisplayed(milliseconds: Long) =
+        assertAttributeIsDisplayed("Data transfer", "$milliseconds ms")
+
+    fun assertDataTransferIsNotDisplayed() =
+        onNodeWithText("Data transfer", substring = true).assertDoesNotExist()
+
     fun assertTitleIsDisplayed() = assertTextIsDisplayed("Document verified")
 
     fun assertDocTypeIsDisplayed(document: VerifiableDocument) =

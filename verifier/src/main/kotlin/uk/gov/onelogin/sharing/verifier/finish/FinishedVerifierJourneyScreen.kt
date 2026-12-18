@@ -31,8 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import java.io.ByteArrayOutputStream
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.launch
 import uk.gov.android.ui.theme.m3.GdsLocalColorScheme
 import uk.gov.android.ui.theme.m3.GdsTheme
@@ -49,6 +52,7 @@ import uk.gov.onelogin.sharing.verifier.R
 internal fun FinishedVerifierJourneyScreen(
     response: DeviceResponse,
     modifier: Modifier = Modifier,
+    transferDuration: Duration? = null,
     scrollState: ScrollState = rememberScrollState(),
     viewModel: FinishedVerifierJourneyViewModel = metroViewModel(),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(spacingDouble),
@@ -71,6 +75,7 @@ internal fun FinishedVerifierJourneyScreen(
 
     FinishedVerifierJourneyContent(
         documents = response.documents.orEmpty().map { it.toDisplayedDocument() },
+        transferDuration = transferDuration,
         modifier = modifier,
         scrollState = scrollState,
         verticalArrangement = verticalArrangement,
@@ -82,6 +87,7 @@ internal fun FinishedVerifierJourneyScreen(
 private fun FinishedVerifierJourneyContent(
     documents: List<DisplayedDocument>,
     modifier: Modifier = Modifier,
+    transferDuration: Duration? = null,
     scrollState: ScrollState = rememberScrollState(),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(spacingDouble),
     onExitJourney: () -> Unit = {}
@@ -110,6 +116,27 @@ private fun FinishedVerifierJourneyContent(
         ) {
             Text("Exit journey")
         }
+
+        transferDuration?.let { DebugInfo(it) }
+    }
+}
+
+/** Debug-only information, shown at the bottom of the screen. */
+@Composable
+private fun DebugInfo(transferDuration: Duration, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.verifier_debug_info_heading),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        AttributeRow(
+            label = stringResource(R.string.verifier_data_transfer_label),
+            value = stringResource(
+                R.string.verifier_data_transfer_value,
+                transferDuration.inWholeMilliseconds
+            )
+        )
     }
 }
 
@@ -186,6 +213,7 @@ internal fun FinishedVerifierJourneyContentPreview() {
                     )
                 )
             ),
+            transferDuration = PREVIEW_TRANSFER_DURATION,
             modifier = Modifier.padding(spacingDouble)
         )
     }
@@ -195,13 +223,10 @@ private val CARD_CORNER_RADIUS = 16.dp
 private val CARD_BORDER_WIDTH = 1.dp
 private const val PREVIEW_PORTRAIT_SIZE = 64
 private const val PNG_QUALITY = 100
+private val PREVIEW_TRANSFER_DURATION = 1234.milliseconds
 
 private fun previewPng(): ByteArray {
-    val bitmap = Bitmap.createBitmap(
-        PREVIEW_PORTRAIT_SIZE,
-        PREVIEW_PORTRAIT_SIZE,
-        Bitmap.Config.ARGB_8888
-    )
+    val bitmap = createBitmap(PREVIEW_PORTRAIT_SIZE, PREVIEW_PORTRAIT_SIZE)
     bitmap.eraseColor(Color.LTGRAY)
     return ByteArrayOutputStream().also {
         bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it)

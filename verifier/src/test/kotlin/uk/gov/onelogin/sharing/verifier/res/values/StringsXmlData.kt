@@ -47,6 +47,14 @@ enum class StringsXmlData(val expected: String, @param:StringRes val resourceId:
         expected = "Document verified",
         resourceId = R.string.verifier_finished_title
     ),
+    VERIFIER_DEBUG_INFO_HEADING(
+        expected = "Debug info",
+        resourceId = R.string.verifier_debug_info_heading
+    ),
+    VERIFIER_DATA_TRANSFER_LABEL(
+        expected = "Data transfer",
+        resourceId = R.string.verifier_data_transfer_label
+    ),
     TRY_AGAIN(
         expected = "Try again",
         resourceId = CoreR.string.try_again

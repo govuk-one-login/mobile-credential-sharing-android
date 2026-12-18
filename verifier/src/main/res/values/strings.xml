@@ -8,6 +8,9 @@
     <string name="verifier_portrait_content_description">Portrait</string>
 
     <string name="verifier_finished_title">Document verified</string>
+    <string name="verifier_debug_info_heading">Debug info</string>
+    <string name="verifier_data_transfer_label">Data transfer</string>
+    <string name="verifier_data_transfer_value">%1$d ms</string>
     <string name="verifier_document_type_label">Document type</string>
     <string name="verifier_namespace_label">Namespace</string>
 

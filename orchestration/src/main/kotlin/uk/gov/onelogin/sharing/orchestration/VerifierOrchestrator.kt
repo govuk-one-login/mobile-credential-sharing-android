@@ -6,7 +6,10 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.util.MissingResourceException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +91,12 @@ class VerifierOrchestrator(
 ) : Orchestrator.Verifier {
 
     private val sessionFlow = MutableStateFlow(sessionFactory.create())
+
+    @Volatile
+    private var requestSentMark: TimeMark? = null
+
+    @Volatile
+    private var transferDuration: Duration? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val verifierSessionState: StateFlow<VerifierSessionState> = sessionFlow.flatMapLatest {
@@ -445,6 +454,8 @@ class VerifierOrchestrator(
     }
 
     private fun decryptAndProcessResponse(data: ByteArray, holderRequestedTermination: Boolean) {
+        transferDuration = requestSentMark?.elapsedNow()
+        logger.debug(logTag, "Data transfer (request sent to response received): $transferDuration")
         safeTransitionTo(VerifierSessionState.Verifying)
         appCoroutineScope.launch {
             val context = sessionFlow.value.cryptoContext ?: return@launch failWith(
@@ -571,7 +582,10 @@ class VerifierOrchestrator(
                 terminateSession(
                     bleOpen = centralBluetoothTransport.isBleOpen,
                     receivedTermination = receivedTerminationStatus,
-                    finalState = VerifierSessionState.Complete.Success(deviceResponse)
+                    finalState = VerifierSessionState.Complete.Success(
+                        data = deviceResponse,
+                        transferDuration = transferDuration
+                    )
                 )
             }
         } catch (exception: VerificationResult.Failure) {
@@ -713,6 +727,7 @@ class VerifierOrchestrator(
             )
             sessionTimer.reset()
             if (!sent) error("Failed to send SessionEstablishment message")
+            requestSentMark = TimeSource.Monotonic.markNow()
         }
     }
 

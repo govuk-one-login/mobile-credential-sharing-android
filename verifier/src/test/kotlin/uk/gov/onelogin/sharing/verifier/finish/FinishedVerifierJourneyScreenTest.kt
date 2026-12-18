@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
 import com.google.testing.junit.testparameterinjector.TestParameter
 import kotlin.test.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
@@ -32,6 +34,8 @@ class FinishedVerifierJourneyScreenTest {
     val composeTestRule = FinishedVerifierJourneyScreenRule(createComposeRule())
 
     private var response: DeviceResponse = DeviceResponseStub.successWithDocuments
+
+    private var transferDuration: Duration? = null
 
     private val orchestrator by lazy {
         FakeOrchestrator()
@@ -72,6 +76,32 @@ class FinishedVerifierJourneyScreenTest {
             )
         }
     }
+
+    @Test
+    fun `Displays the data transfer duration as debug info`() =
+        runTest(dispatcherRule.testDispatcher) {
+            transferDuration = 1234.milliseconds
+
+            composeTestRule.run {
+                setContent {
+                    Render()
+                }
+
+                assertDataTransferIsDisplayed(1234)
+            }
+        }
+
+    @Test
+    fun `Does not display debug info when the data transfer was not measured`() =
+        runTest(dispatcherRule.testDispatcher) {
+            composeTestRule.run {
+                setContent {
+                    Render()
+                }
+
+                assertDataTransferIsNotDisplayed()
+            }
+        }
 
     @Test
     fun `Displays the title`() = runTest(dispatcherRule.testDispatcher) {
@@ -224,6 +254,7 @@ class FinishedVerifierJourneyScreenTest {
     private fun Render() {
         FinishedVerifierJourneyScreen(
             response = response,
+            transferDuration = transferDuration,
             viewModel = viewModel,
             onExitJourney = { composeTestRule.updateHasExitedJourney() }
         )
