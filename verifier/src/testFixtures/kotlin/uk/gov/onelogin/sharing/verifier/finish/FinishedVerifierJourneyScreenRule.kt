@@ -2,6 +2,7 @@ package uk.gov.onelogin.sharing.verifier.finish
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
@@ -20,10 +21,33 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
         "Unexpected exit journey call count! Actual: $hasExitedJourneyCount"
     ) { expectedCount.matches(hasExitedJourneyCount) }
 
-    fun assertDocumentIsDisplayed(document: VerifiableDocument) =
-        onNodeWithText(document.toString(), substring = true)
-            .assertExists()
-            .assertIsDisplayed()
+    fun assertDataTransferIsDisplayed(milliseconds: Long) =
+        assertAttributeIsDisplayed("Data transfer", "$milliseconds ms")
+
+    fun assertDataTransferIsNotDisplayed() =
+        onNodeWithText("Data transfer", substring = true).assertDoesNotExist()
+
+    fun assertTitleIsDisplayed() = assertTextIsDisplayed("Document verified")
+
+    fun assertDocTypeIsDisplayed(document: VerifiableDocument) =
+        assertAttributeIsDisplayed("Document type", document.docType)
+
+    fun assertNamespaceIsDisplayed(namespace: String) =
+        assertAttributeIsDisplayed("Namespace", namespace)
+
+    fun assertAttributeIsDisplayed(label: String, value: String) =
+        assertTextIsDisplayed("$label: $value")
+
+    fun assertPortraitIsDisplayed() = onNodeWithContentDescription(PORTRAIT_DESCRIPTION)
+        .assertExists()
+        .assertIsDisplayed()
+
+    fun assertPortraitIsNotDisplayed() =
+        onNodeWithContentDescription(PORTRAIT_DESCRIPTION).assertDoesNotExist()
+
+    fun assertTextIsDisplayed(text: String) = onNodeWithText(text)
+        .assertExists()
+        .assertIsDisplayed()
 
     fun performExitJourneyClick() = onNodeWithText("Exit journey", useUnmergedTree = true)
         .onParent()
@@ -34,5 +58,9 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
     fun updateHasExitedJourney(hasExitedJourney: Boolean = true) {
         this.hasExitedJourney = hasExitedJourney
         this.hasExitedJourneyCount++
+    }
+
+    private companion object {
+        const val PORTRAIT_DESCRIPTION = "Portrait"
     }
 }

@@ -113,7 +113,13 @@ internal suspend fun convertSessionStateToNavigation(
 
         // DCMAW-21173: Update success screens to close journey.
         is VerifierSessionState.Complete.Success -> {
-            { navController.navigateToFinishedVerifierJourney(state.data, exitJourneyOptions) }
+            {
+                navController.navigateToFinishedVerifierJourney(
+                    response = state.data,
+                    transferDuration = state.transferDuration,
+                    options = exitJourneyOptions
+                )
+            }
         }
 
         VerifierSessionState.Complete.Cancelled -> {

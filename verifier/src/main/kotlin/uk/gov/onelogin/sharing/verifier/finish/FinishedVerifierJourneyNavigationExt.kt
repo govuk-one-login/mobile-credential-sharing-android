@@ -10,6 +10,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import kotlin.reflect.typeOf
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -18,9 +20,13 @@ import uk.gov.onelogin.sharing.models.mdoc.sessionEstablishment.deviceResponse.D
 object FinishedVerifierJourneyNavigationExt {
     fun NavController.navigateToFinishedVerifierJourney(
         response: DeviceResponse,
+        transferDuration: Duration? = null,
         options: NavOptionsBuilder.() -> Unit = {}
     ) = navigate(
-        FinishedVerifierJourneyRoute(response = response),
+        FinishedVerifierJourneyRoute(
+            response = response,
+            transferMillis = transferDuration?.inWholeMilliseconds
+        ),
         options
     )
 
@@ -36,6 +42,7 @@ object FinishedVerifierJourneyNavigationExt {
 
             FinishedVerifierJourneyScreen(
                 response = args.response,
+                transferDuration = args.transferMillis?.milliseconds,
                 onExitJourney = {
                     scope.launch {
                         backPressedDispatcher?.onBackPressedDispatcher?.onBackPressed()

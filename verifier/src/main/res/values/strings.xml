@@ -5,6 +5,35 @@
     <string name="cannot_use_the_scanned_qr">Cannot use the scanned QR code</string>
     <string name="did_not_scan_digital_credential_qr">The scanned QR code didn’t contain a digital credential. Please check the correct QR code to scan, then try again.</string>
     <string name="open_app_permissions">Open app permissions</string>
+    <string name="verifier_portrait_content_description">Portrait</string>
+
+    <string name="verifier_finished_title">Document verified</string>
+    <string name="verifier_debug_info_heading">Debug info</string>
+    <string name="verifier_data_transfer_label">Data transfer</string>
+    <string name="verifier_data_transfer_value">%1$d ms</string>
+    <string name="verifier_document_type_label">Document type</string>
+    <string name="verifier_namespace_label">Namespace</string>
+
+    <!-- Friendly names for the attributes shown on the finished journey screen -->
+    <string name="verifier_attr_document_number">Licence number</string>
+    <string name="verifier_attr_portrait">Photo</string>
+    <string name="verifier_attr_title">Title</string>
+    <string name="verifier_attr_family_name">Last name</string>
+    <string name="verifier_attr_given_name">First name(s)</string>
+    <string name="verifier_attr_expiry_date">Date of expiry</string>
+    <string name="verifier_attr_birth_date">Date of birth</string>
+    <string name="verifier_attr_age_over">Over %1$d</string>
+    <string name="verifier_attr_birth_place">Place of birth</string>
+    <string name="verifier_attr_resident_address">Street address</string>
+    <string name="verifier_attr_resident_city">Town or city (address)</string>
+    <string name="verifier_attr_resident_postal_code">Postcode</string>
+    <string name="verifier_attr_issue_date">Date of issue</string>
+    <string name="verifier_attr_issuing_authority">Issuing authority</string>
+    <string name="verifier_attr_issuing_country">Issuing country</string>
+    <string name="verifier_attr_un_distinguishing_sign">Issuing country (UN distinguishing sign)</string>
+    <string name="verifier_attr_driving_privileges">Vehicles they can drive</string>
+    <string name="verifier_attr_provisional_driving_privileges">Vehicles they can drive with a provisional licence</string>
+    <string name="verifier_attr_welsh_licence">Bilingual (English and Welsh) licence</string>
 
     <string name="bluetooth_turned_off_verifier">Bluetooth was turned off on verifier device during session</string>
 </resources>

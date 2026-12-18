@@ -10,6 +10,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -898,6 +899,47 @@ class VerifierOrchestratorTest {
                 )
             )
         }
+    }
+
+    @Test
+    fun `Success records the data transfer duration after the request was sent`() = runTest {
+        backgroundScope.launch { orchestrator.verifierSessionState.collect {} }
+        orchestrator.start()
+        orchestrator.processQrCode(VALID_MDOC_URI)
+        centralBluetoothTransport.emitState(CentralBluetoothState.Connected("address"))
+        centralBluetoothTransport.emitState(CentralBluetoothState.ConnectionStateStarted)
+        advanceUntilIdle()
+
+        centralBluetoothTransport.emitState(
+            CentralBluetoothState.Message(
+                SERVER_2_CLIENT_UUID,
+                CborMapper.default.writeValueAsBytes(fakeCryptoService.sessionData.toDto())
+            )
+        )
+        advanceUntilIdle()
+
+        val state = orchestrator.verifierSessionState.value
+        assertTrue { state is VerifierSessionState.Complete.Success }
+        assertNotNull((state as VerifierSessionState.Complete.Success).transferDuration)
+    }
+
+    @Test
+    fun `Success has no data transfer duration when no request was sent`() = runTest {
+        backgroundScope.launch { orchestrator.verifierSessionState.collect {} }
+        orchestrator.start()
+        orchestrator.processQrCode(VALID_MDOC_URI)
+        centralBluetoothTransport.emitState(CentralBluetoothState.Connected("address"))
+
+        centralBluetoothTransport.emitState(
+            CentralBluetoothState.Message(
+                SERVER_2_CLIENT_UUID,
+                CborMapper.default.writeValueAsBytes(fakeCryptoService.sessionData.toDto())
+            )
+        )
+        advanceUntilIdle()
+
+        val state = orchestrator.verifierSessionState.value
+        assertNull((state as VerifierSessionState.Complete.Success).transferDuration)
     }
 
     /**
