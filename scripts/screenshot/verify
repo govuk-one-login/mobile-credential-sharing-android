@@ -7,4 +7,5 @@ set -o errexit
 source "$(git rev-parse --show-toplevel)/scripts/env"
 "${GIT_ROOT}"/gradlew \
     verifyRoborazziDebug \
+    -PonlyScreenshotTests \
     "${@}"
