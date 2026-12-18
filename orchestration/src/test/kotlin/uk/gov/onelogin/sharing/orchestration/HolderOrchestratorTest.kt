@@ -9,6 +9,8 @@ import io.mockk.mockk
 import java.security.GeneralSecurityException
 import java.security.cert.X509Certificate
 import java.util.UUID
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -115,8 +117,6 @@ import uk.gov.onelogin.sharing.verification.reader.ReaderAuthentication
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationFailure
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationReason
 import uk.gov.onelogin.sharing.verification.reader.ReaderAuthenticationResult
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(TestParameterInjector::class)
@@ -493,7 +493,7 @@ class HolderOrchestratorTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         backgroundScope.launch {
-            orchestrator.holderSessionState.collect {  }
+            orchestrator.holderSessionState.collect { }
         }
 
         orchestrator.release()
@@ -503,19 +503,18 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Releasing the orchestrator wipes the previous HolderSession context`() =
-        runTest {
-            val sessionFactory = createSessionFactory()
-            val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
-            backgroundScope.launch {
-                orchestrator.holderSessionState.collect {  }
-            }
-            val initialSession = sessionFactory.getCurrentSession()
-
-            orchestrator.release()
-
-            assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
+    fun `Releasing the orchestrator wipes the previous HolderSession context`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
         }
+        val initialSession = sessionFactory.getCurrentSession()
+
+        orchestrator.release()
+
+        assertEquals(wipedHolderSessionContext, initialSession.sessionContext)
+    }
 
     @Test
     fun `Releasing the orchestrator with no session is a no op`() = runTest {
@@ -651,7 +650,7 @@ class HolderOrchestratorTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         backgroundScope.launch {
-            orchestrator.holderSessionState.collect {  }
+            orchestrator.holderSessionState.collect { }
         }
 
         orchestrator.start()
@@ -2816,7 +2815,7 @@ class HolderOrchestratorTest {
             engagementTimer = engagementTimer
         )
         backgroundScope.launch {
-            orchestrator.holderSessionState.collect {  }
+            orchestrator.holderSessionState.collect { }
         }
         orchestrator.start()
         val initialSession = sessionFactory.getCurrentSession()

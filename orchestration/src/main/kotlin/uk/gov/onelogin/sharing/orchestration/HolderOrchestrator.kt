@@ -1024,7 +1024,9 @@ class HolderOrchestrator(
             return
         }
         val currentState = session.currentState.value
-        if (currentState == state) { return }
+        if (currentState == state) {
+            return
+        }
 
         try {
             session.transitionTo(state)

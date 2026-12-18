@@ -1,6 +1,11 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
 import junit.framework.TestCase.assertFalse
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -12,11 +17,6 @@ import kotlinx.coroutines.test.runTest
 import uk.gov.logging.api.v3.MemorisedLogger
 import uk.gov.onelogin.sharing.orchestration.holder.session.data.HolderSessionContextStub.holderSessionContextStub
 import uk.gov.onelogin.sharing.orchestration.session.FakeSessionFactory
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HolderSessionManagerTest {
@@ -141,7 +141,7 @@ class HolderSessionManagerTest {
     fun `launch does nothing where there is no session`() = runTest {
         val manager = createManager()
 
-        val job = manager.launch {  }
+        val job = manager.launch { }
 
         assertNull(job)
     }

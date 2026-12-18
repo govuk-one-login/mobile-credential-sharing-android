@@ -47,6 +47,7 @@ import uk.gov.onelogin.sharing.prerequisites.impl.MissingPrerequisites
 import uk.gov.onelogin.sharing.sdk.FakeCredentialPresenter
 import uk.gov.onelogin.sharing.ui.impl.di.HolderUiGraph
 
+@Suppress("LargeClass")
 @RunWith(RobolectricTestParameterInjector::class)
 class ShareCredentialTest {
     @get:Rule
