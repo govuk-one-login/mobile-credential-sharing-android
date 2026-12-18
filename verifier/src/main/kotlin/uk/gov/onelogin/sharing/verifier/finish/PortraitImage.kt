@@ -3,7 +3,6 @@ package uk.gov.onelogin.sharing.verifier.finish
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,13 +19,13 @@ import uk.gov.onelogin.sharing.verifier.R
  */
 @Composable
 internal fun PortraitImage(
-    elementIdentifier: String,
+    label: String,
     image: DisplayedValue.Image,
     modifier: Modifier = Modifier
 ) {
     val bitmap = remember(image) { image.bytes.decodeToImageBitmap() }
     if (bitmap == null) {
-        Text("$elementIdentifier: <${image.bytes.size} bytes>", modifier = modifier)
+        AttributeRow(label, "<${image.bytes.size} bytes>", modifier)
     } else {
         Image(
             bitmap = bitmap,

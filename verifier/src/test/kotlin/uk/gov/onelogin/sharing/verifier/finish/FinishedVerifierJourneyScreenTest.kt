@@ -74,6 +74,17 @@ class FinishedVerifierJourneyScreenTest {
     }
 
     @Test
+    fun `Displays the title`() = runTest(dispatcherRule.testDispatcher) {
+        composeTestRule.run {
+            setContent {
+                Render()
+            }
+
+            assertTitleIsDisplayed()
+        }
+    }
+
+    @Test
     fun `Outputs the Document attributes to the User`() = runTest(dispatcherRule.testDispatcher) {
         response = DeviceResponse(
             documents = listOf(
@@ -98,12 +109,37 @@ class FinishedVerifierJourneyScreenTest {
             }
 
             assertDocTypeIsDisplayed(response.documents!![0])
-            assertTextIsDisplayed(NAMESPACE)
-            assertAttributeIsDisplayed("given_name", "Jane")
-            assertAttributeIsDisplayed("age_over_21", "true")
-            assertAttributeIsDisplayed("portrait", "<3 bytes>")
+            assertNamespaceIsDisplayed(NAMESPACE)
+            assertAttributeIsDisplayed("First name(s)", "Jane")
+            assertAttributeIsDisplayed("Over 21", "true")
+            assertAttributeIsDisplayed("Photo", "<3 bytes>")
         }
     }
+
+    @Test
+    fun `Falls back to the raw identifier for an unknown attribute`() =
+        runTest(dispatcherRule.testDispatcher) {
+            response = DeviceResponse(
+                documents = listOf(
+                    DeviceResponseStub.document.copy(
+                        issuerSigned = SharingIssuerSigned(
+                            nameSpaces = mapOf(
+                                NAMESPACE to listOf(encodeItem(1, "custom_attribute", "value"))
+                            ),
+                            issuerAuth = byteArrayOf(0x02)
+                        )
+                    )
+                )
+            )
+
+            composeTestRule.run {
+                setContent {
+                    Render()
+                }
+
+                assertAttributeIsDisplayed("custom_attribute", "value")
+            }
+        }
 
     @Test
     fun `Displays a valid portrait as an image`() = runTest(dispatcherRule.testDispatcher) {
@@ -115,7 +151,7 @@ class FinishedVerifierJourneyScreenTest {
             }
 
             assertPortraitIsDisplayed()
-            onNodeWithText("portrait: <${PortraitFixtures.PNG.size} bytes>").assertDoesNotExist()
+            onNodeWithText("<${PortraitFixtures.PNG.size} bytes>").assertDoesNotExist()
         }
     }
 
@@ -131,7 +167,7 @@ class FinishedVerifierJourneyScreenTest {
 
                 assertPortraitIsNotDisplayed()
                 assertAttributeIsDisplayed(
-                    "portrait",
+                    "Photo",
                     "<${PortraitFixtures.CORRUPT_PNG.size} bytes>"
                 )
             }
@@ -157,7 +193,7 @@ class FinishedVerifierJourneyScreenTest {
             }
 
             assertDocTypeIsDisplayed(response.documents!![0])
-            assertTextIsDisplayed(NAMESPACE)
+            assertNamespaceIsDisplayed(NAMESPACE)
         }
     }
 

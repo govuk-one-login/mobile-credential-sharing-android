@@ -27,6 +27,17 @@ internal sealed interface DisplayedValue {
 }
 
 /**
+ * A document ready to be rendered: its [docType] and its attributes grouped by namespace.
+ */
+internal data class DisplayedDocument(
+    val docType: String,
+    val attributes: Map<String, List<DisplayedAttribute>>
+)
+
+internal fun VerifiableDocument.toDisplayedDocument() =
+    DisplayedDocument(docType = docType, attributes = toDisplayedAttributes())
+
+/**
  * Decodes the Tag 24 encoded IssuerSignedItemBytes of this document into displayable
  * attributes, grouped by namespace.
  */

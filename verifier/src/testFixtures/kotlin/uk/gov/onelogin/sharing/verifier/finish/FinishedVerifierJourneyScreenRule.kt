@@ -21,12 +21,16 @@ class FinishedVerifierJourneyScreenRule(composeTestRule: ComposeContentTestRule)
         "Unexpected exit journey call count! Actual: $hasExitedJourneyCount"
     ) { expectedCount.matches(hasExitedJourneyCount) }
 
-    fun assertDocTypeIsDisplayed(document: VerifiableDocument) = assertTextIsDisplayed(
-        document.docType
-    )
+    fun assertTitleIsDisplayed() = assertTextIsDisplayed("Document verified")
 
-    fun assertAttributeIsDisplayed(elementIdentifier: String, value: String) =
-        assertTextIsDisplayed("$elementIdentifier: $value")
+    fun assertDocTypeIsDisplayed(document: VerifiableDocument) =
+        assertAttributeIsDisplayed("Document type", document.docType)
+
+    fun assertNamespaceIsDisplayed(namespace: String) =
+        assertAttributeIsDisplayed("Namespace", namespace)
+
+    fun assertAttributeIsDisplayed(label: String, value: String) =
+        assertTextIsDisplayed("$label: $value")
 
     fun assertPortraitIsDisplayed() = onNodeWithContentDescription(PORTRAIT_DESCRIPTION)
         .assertExists()

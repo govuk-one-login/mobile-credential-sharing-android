@@ -43,6 +43,10 @@ enum class StringsXmlData(val expected: String, @param:StringRes val resourceId:
         expected = "Portrait",
         resourceId = R.string.verifier_portrait_content_description
     ),
+    VERIFIER_FINISHED_TITLE(
+        expected = "Document verified",
+        resourceId = R.string.verifier_finished_title
+    ),
     TRY_AGAIN(
         expected = "Try again",
         resourceId = CoreR.string.try_again
