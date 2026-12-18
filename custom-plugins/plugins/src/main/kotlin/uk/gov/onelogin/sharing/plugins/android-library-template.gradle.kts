@@ -130,6 +130,15 @@ if (project.hasProperty("skipScreenshotTests")) {
     }
 }
 
+if (project.hasProperty("onlyScreenshotTests")) {
+    tasks.withType(Test::class.java).configureEach {
+        filter {
+            includeTestsMatching("*ScreenshotTest")
+            isFailOnNoMatchingTests = false
+        }
+    }
+}
+
 configure<LibraryExtension> {
     packaging {
         licenseFilters.forEach(resources.excludes::plusAssign)
