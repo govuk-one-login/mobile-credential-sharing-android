@@ -10,7 +10,6 @@ internal class HolderConsentScreenPreviewParameters(
     private val inputs: List<Pair<String, HolderConsentUiState>> = listOf(
         "Loading" to HolderConsentUiState.Loading,
         "Confirm consent" to loadedPreviewState,
-        "Confirm consent (single detail)" to singleDetailPreviewState,
         "More about DVS" to loadedPreviewState.copy(
             shouldShowMoreAboutDvs = true
         )
@@ -41,20 +40,6 @@ internal class HolderConsentScreenPreviewParameters(
             privacyPolicyUrl = "https://verifier.example/privacy",
             normalisedOrganizationName = "Organisation Ltd.",
             organizationName = "Organisation Ltd"
-        )
-
-        /**
-         * A request for one detail, so the card heading and the agree button use the singular
-         * wording.
-         */
-        internal val singleDetailPreviewState = loadedPreviewState.copy(
-            card = ConsentCard.from(
-                ConsentAttributeResolver.toDisplayAttributes(
-                    listOf(
-                        ConsentAttribute("family_name", false, DocRequestBuilderImpl.NAMESPACE_ISO)
-                    )
-                )
-            )
         )
     }
 }

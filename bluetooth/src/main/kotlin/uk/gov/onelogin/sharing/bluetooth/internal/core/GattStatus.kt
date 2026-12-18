@@ -21,32 +21,56 @@ internal object GattStatus {
         }
     }
 
-    private val statusNames: Map<Int, String> = mapOf(
-        BluetoothGatt.GATT_SUCCESS to "GATT_SUCCESS",
-        0x01 to "GATT_INVALID_HANDLE",
-        BluetoothGatt.GATT_READ_NOT_PERMITTED to "GATT_READ_NOT_PERMITTED",
-        BluetoothGatt.GATT_WRITE_NOT_PERMITTED to "GATT_WRITE_NOT_PERMITTED",
-        0x04 to "GATT_INVALID_PDU",
-        BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION to "GATT_INSUFFICIENT_AUTHENTICATION",
-        BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED to "GATT_REQUEST_NOT_SUPPORTED",
-        BluetoothGatt.GATT_INVALID_OFFSET to "GATT_INVALID_OFFSET",
+    private enum class Code(val code: Int, val label: String) {
+        SUCCESS(BluetoothGatt.GATT_SUCCESS, "GATT_SUCCESS"),
+        INVALID_HANDLE(0x01, "GATT_INVALID_HANDLE"),
+        READ_NOT_PERMITTED(BluetoothGatt.GATT_READ_NOT_PERMITTED, "GATT_READ_NOT_PERMITTED"),
+        WRITE_NOT_PERMITTED(BluetoothGatt.GATT_WRITE_NOT_PERMITTED, "GATT_WRITE_NOT_PERMITTED"),
+        INVALID_PDU(0x04, "GATT_INVALID_PDU"),
+        INSUFFICIENT_AUTHENTICATION(
+            BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION,
+            "GATT_INSUFFICIENT_AUTHENTICATION"
+        ),
+        REQUEST_NOT_SUPPORTED(
+            BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED,
+            "GATT_REQUEST_NOT_SUPPORTED"
+        ),
+        INVALID_OFFSET(BluetoothGatt.GATT_INVALID_OFFSET, "GATT_INVALID_OFFSET"),
+
         // 8 is GATT_INSUFFICIENT_AUTHORIZATION for ATT operations but is reported as a
         // connection timeout in onConnectionStateChange.
-        BluetoothGatt.GATT_INSUFFICIENT_AUTHORIZATION to
-            "GATT_INSUFFICIENT_AUTHORIZATION / GATT_CONN_TIMEOUT",
-        0x0A to "GATT_NOT_FOUND",
-        BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH to "GATT_INVALID_ATTRIBUTE_LENGTH",
-        BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION to "GATT_INSUFFICIENT_ENCRYPTION",
-        BluetoothGatt.GATT_CONNECTION_CONGESTED to "GATT_CONNECTION_CONGESTED",
-        19 to "GATT_CONN_TERMINATE_PEER_USER",
-        22 to "GATT_CONN_TERMINATE_LOCAL_HOST",
-        34 to "GATT_CONN_LMP_TIMEOUT",
-        62 to "GATT_CONN_FAIL_ESTABLISH",
-        133 to "GATT_ERROR (generic)",
-        257 to "GATT_FAILURE"
-    )
+        INSUFFICIENT_AUTHORIZATION(
+            BluetoothGatt.GATT_INSUFFICIENT_AUTHORIZATION,
+            "GATT_INSUFFICIENT_AUTHORIZATION / GATT_CONN_TIMEOUT"
+        ),
+        NOT_FOUND(0x0A, "GATT_NOT_FOUND"),
+        INVALID_ATTRIBUTE_LENGTH(
+            BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH,
+            "GATT_INVALID_ATTRIBUTE_LENGTH"
+        ),
+        INSUFFICIENT_ENCRYPTION(
+            BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION,
+            "GATT_INSUFFICIENT_ENCRYPTION"
+        ),
+        CONNECTION_CONGESTED(
+            BluetoothGatt.GATT_CONNECTION_CONGESTED,
+            "GATT_CONNECTION_CONGESTED"
+        ),
+        CONN_TERMINATE_PEER_USER(19, "GATT_CONN_TERMINATE_PEER_USER"),
+        CONN_TERMINATE_LOCAL_HOST(22, "GATT_CONN_TERMINATE_LOCAL_HOST"),
+        CONN_LMP_TIMEOUT(34, "GATT_CONN_LMP_TIMEOUT"),
+        CONN_FAIL_ESTABLISH(62, "GATT_CONN_FAIL_ESTABLISH"),
+        ERROR(133, "GATT_ERROR (generic)"),
+        FAILURE(257, "GATT_FAILURE");
 
-    fun describe(status: Int): String = "$status (${statusNames[status] ?: "UNKNOWN"})"
+        companion object {
+            private val byCode = entries.associateBy(Code::code)
+
+            fun fromCode(code: Int): Code? = byCode[code]
+        }
+    }
+
+    fun describe(status: Int): String = "$status (${Code.fromCode(status)?.label ?: "UNKNOWN"})"
 
     fun describeState(state: Int): String {
         val name = when (state) {
