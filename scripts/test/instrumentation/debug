@@ -14,7 +14,7 @@ fi
 
 # Cleaning managed devices forces the emulator image and device to be recreated. Only clean when
 # explicitly told to, e.g. to recover a corrupted device
-if [ [ "${CLEAN_MANAGED_DEVICES}" == "true" ] ]; then
+if [[ "${CLEAN_MANAGED_DEVICES}" == "true" ]]; then
   ./gradlew cleanManagedDevices
 fi
 
