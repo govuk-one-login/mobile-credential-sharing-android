@@ -101,7 +101,7 @@ jobs:
         with:
           path: |
             ~/.android/avd/gradle-managed
-            ${{ env.ANDROID_SDK_ROOT }}/system-images/android-34/aosp_atd
+            /usr/local/lib/android/sdk/system-images/android-34/aosp_atd
           key: gmd-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('gradle/libs.toml.version', 'custom-plugins/plugins/src/main/kotlin/uk/gov/onelogin/sharing/plugins/devices/**') }}
 
       - name: Run instrumentation tests
