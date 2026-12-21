@@ -98,7 +98,14 @@ jobs:
 
       - name: Run instrumentation tests
         run: |
-          ./scripts/test/instrumentation/debug --no-configuration-cache
+          ./scripts/test/instrumentation/debug --no-configuration-cache --profile
+
+      - name: Upload Gradle profile
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: instrumentation-gradle-profile
+          path: build/reports/profile
 
       - name: Upload instrumentation test coverage report
         if: always()
