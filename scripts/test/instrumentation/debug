@@ -12,7 +12,11 @@ if [[ -z "${WORKER_COUNT}" ]]; then
   WORKER_COUNT=3
 fi
 
-./gradlew cleanManagedDevices
+# Cleaning managed devices forces the emulator image and device to be recreated. Only clean when
+# explicitly told to, e.g. to recover a corrupted device
+if [ [ "${CLEAN_MANAGED_DEVICES}" == "true" ] ]; then
+  ./gradlew cleanManagedDevices
+fi
 
 # The `"${@}" appends additional input to the command, like so:
 # `./scripts/test/instrumentation --debug` -> adds `--debug` to the command.
