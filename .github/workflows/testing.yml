@@ -96,14 +96,6 @@ jobs:
           gradle-cache-disabled: "false"
           jdk-version: "25"
 
-      - name: Cache managed device and image
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/.android/avd/gradle-managed
-            /usr/local/lib/android/sdk/system-images/android-34/aosp_atd
-          key: gmd-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('gradle/libs.toml.version', 'custom-plugins/plugins/src/main/kotlin/uk/gov/onelogin/sharing/plugins/devices/**') }}
-
       - name: Run instrumentation tests
         run: |
           ./scripts/test/instrumentation/debug --no-configuration-cache --profile
