@@ -23,14 +23,3 @@ runs:
       uses: ./mobile-android-pipelines/actions/common-prerequisites
       with:
         install-vale: ${{ inputs.install-vale }}
-
-    - name: Cache Gradle
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-      with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
-        restore-keys: |
-          gradle-${{ runner.os }}-
-          setup-java-${{ runner.os }}-x64-gradle-
