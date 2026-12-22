@@ -31,7 +31,7 @@ PLACEHOLDER_MODULES=(
   ui:ui-impl
 )
 PLACEHOLDER_EXCLUDES=()
-for module in "${PLACEHOLDER_MODULES}"; do
+for module in "${PLACEHOLDER_MODULES[@]}"; do
   PLACEHOLDER_EXCLUDES+=(--exclude-task ":${module}:aospAtdApi34Pixel9DebugAndroidTest")
   PLACEHOLDER_EXCLUDES+=(--exclude-task ":${module}:createManagedDeviceDebugAndroidTestCoverageReport")
 done
