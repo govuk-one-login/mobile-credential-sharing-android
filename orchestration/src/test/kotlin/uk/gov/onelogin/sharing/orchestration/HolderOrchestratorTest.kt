@@ -64,7 +64,6 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.NoMatchTerminatio
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
-import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeAuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeConfirmConsentUseCase
 import uk.gov.onelogin.sharing.orchestration.holder.session.FakeHolderSessionTerminator
@@ -447,6 +446,55 @@ class HolderOrchestratorTest {
             sessionFactory,
             currentSessionState(isNotStarted())
         )
+    }
+
+    @Test
+    fun `Constructing the orchestrator creates key material`() = runTest {
+        val sessionFactory = createSessionFactory()
+        createOrchestrator(sessionFactory = sessionFactory)
+        assertEquals(1, sessionFactory.createCount)
+    }
+
+    @Test
+    fun `Resetting the orchestrator creates new key material`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+        val initialSession = sessionFactory.getCurrentSession()
+
+        orchestrator.reset()
+        assertEquals(2, sessionFactory.createCount)
+        assert(sessionFactory.getCurrentSession() !== initialSession)
+    }
+
+    @Test
+    fun `Resetting the orchestrator leaves the previous key material in place`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+        val initialSession = sessionFactory.getCurrentSession()
+
+        orchestrator.reset()
+
+        assertEquals(holderSessionContextStub, initialSession.sessionContext)
+    }
+
+    @Test
+    fun `Starting after a completed journey creates new key material`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Cancelled
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+
+        orchestrator.start()
+
+        assertEquals(2, sessionFactory.createCount)
     }
 
     @Test
@@ -1784,7 +1832,10 @@ class HolderOrchestratorTest {
         @TestParameter state: HolderSessionState = namedTestValues(
             "Processing establishment" to HolderSessionState.ProcessingEstablishment(),
             "Awaiting user consent" to
-                HolderSessionState.AwaitingUserConsent(deviceRequestStub, consentPresentationStub),
+                HolderSessionState.AwaitingUserConsent(
+                    deviceRequestStub,
+                    consentPresentationStub
+                ),
             "Processing response" to HolderSessionState.ProcessingResponse()
         )
     ) = runTest {
@@ -2596,6 +2647,28 @@ class HolderOrchestratorTest {
                 awaitItem()
             )
         }
+    }
+
+    @Test
+    fun `refreshing at the deadline leaves the replaced key material in place`() = runTest {
+        val engagementTimer = FakeSessionTimer()
+        val sessionFactory = createSessionFactory()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            engagementTimer = engagementTimer
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect { }
+        }
+        orchestrator.start()
+        val initialSession = sessionFactory.getCurrentSession()
+
+        engagementTimer.onTimeout?.invoke()
+        engagementTimer.onTimeout?.invoke()
+        advanceUntilIdle()
+
+        assert(sessionFactory.getCurrentSession() !== initialSession)
+        assertEquals(holderSessionContextStub, initialSession.sessionContext)
     }
 
     @Test
