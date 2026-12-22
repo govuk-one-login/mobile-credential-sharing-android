@@ -21,18 +21,22 @@ import uk.gov.onelogin.sharing.orchestration.session.StateContainer
  */
 class HolderSessionImpl(
     private val logger: Logger,
-    initialContext: HolderSessionContext,
+    initialContext: HolderSessionContext?,
     private val internalState: MutableStateFlow<HolderSessionState> =
         MutableStateFlow(HolderSessionState.NotStarted),
     private val transitionMap: HolderSessionStateTransitions = validHolderTransitions
 ) : HolderSession {
 
-    private var _sessionContext = initialContext
-    override val sessionContext: HolderSessionContext
+    private var _sessionContext: HolderSessionContext? = initialContext
+    override val sessionContext: HolderSessionContext?
         get() = _sessionContext
 
     override fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext) {
-        _sessionContext = update(_sessionContext)
+        _sessionContext = _sessionContext?.let(update)
+    }
+
+    override fun replaceSessionContext(ctx: HolderSessionContext?) {
+        _sessionContext = ctx
     }
 
     override fun updateEngagementPresentation(

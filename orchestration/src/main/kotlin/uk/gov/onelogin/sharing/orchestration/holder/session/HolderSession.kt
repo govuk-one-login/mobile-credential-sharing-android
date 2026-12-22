@@ -10,9 +10,21 @@ import uk.gov.onelogin.sharing.orchestration.session.StateContainer
 interface HolderSession :
     Completable,
     StateContainer.Complete<HolderSessionState> {
-    val sessionContext: HolderSessionContext
+    /**
+     * The sensitive material for the current journey: key pair, engagement, session keys, etc.
+     * `null` when no journey is running.
+     */
+    val sessionContext: HolderSessionContext?
 
+    /**
+     * Applies [update] to the current context. No-op when there is no context.
+     */
     fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext)
+
+    /**
+     * Replaces the whole context. Pass `null` to drop all key material.
+     */
+    fun replaceSessionContext(ctx: HolderSessionContext?)
 
     /**
      * Updates the [EngagementPresentation] of a [HolderSessionState.PresentingEngagement] state in

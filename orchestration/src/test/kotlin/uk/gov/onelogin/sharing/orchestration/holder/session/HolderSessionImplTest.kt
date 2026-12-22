@@ -3,6 +3,8 @@ package uk.gov.onelogin.sharing.orchestration.holder.session
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameters
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers
@@ -210,5 +212,24 @@ class HolderSessionImplTest {
             session,
             StateContainerMatchers.hasCurrentState(state)
         )
+    }
+
+    @Test
+    fun `updateSessionContext does nothing when there is no context`() {
+        val session = HolderSessionImpl(logger = logger, initialContext = null)
+        session.updateSessionContext { holderSessionContextStub }
+        assertNull(session.sessionContext)
+    }
+
+    @Test
+    fun `replaceSessionContext swaps the whole context including to null`() {
+        val session = HolderSessionImpl(logger = logger, initialContext = holderSessionContextStub)
+        val replacement = holderSessionContextStub.copy(qrCode = "replacement")
+
+        session.replaceSessionContext(replacement)
+        assertSame(replacement, session.sessionContext)
+
+        session.replaceSessionContext(null)
+        assertNull(session.sessionContext)
     }
 }

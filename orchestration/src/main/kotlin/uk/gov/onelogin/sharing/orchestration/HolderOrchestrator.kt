@@ -57,7 +57,6 @@ import uk.gov.onelogin.sharing.orchestration.holder.credential.CredentialRequest
 import uk.gov.onelogin.sharing.orchestration.holder.credential.ValidatedCredential
 import uk.gov.onelogin.sharing.orchestration.holder.session.AuthenticatedReaderRequestFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConfirmConsentUseCase
-import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.ConsentPresentationFactory
 import uk.gov.onelogin.sharing.orchestration.holder.session.EngagementPresentation
 import uk.gov.onelogin.sharing.orchestration.holder.session.HolderSession
@@ -107,7 +106,8 @@ class HolderOrchestrator(
     private val consentInFlight = AtomicBoolean(false)
     private var signingJob: Job? = null
     private val sessionFlow = MutableStateFlow(sessionFactory.create())
-    private val currentContext: HolderSessionContext get() = sessionFlow.value.sessionContext
+    private val currentContext: HolderSessionContext
+        get() = checkNotNull(sessionFlow.value.sessionContext) { "No session context" }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val holderSessionState: StateFlow<HolderSessionState> = sessionFlow.flatMapLatest {
@@ -616,7 +616,7 @@ class HolderOrchestrator(
                     )
                 }
 
-                sessionFlow.value.sessionContext.authenticatedReaderRequest?.let {
+                sessionFlow.value.sessionContext?.authenticatedReaderRequest?.let {
                     logger.debug(logTag, "privacy policy = ${it.privacyPolicyUrl}")
                     logger.debug(logTag, "organisation name = ${it.readerOrganizationName}")
                 }
