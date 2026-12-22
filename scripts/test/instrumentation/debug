@@ -21,13 +21,13 @@ fi
 # Modules that contain a placeholder instrumentation test that can't be deleted due to coverage
 # report requirement.
 PLACEHOLDER_MODULES=(
-  analytics,
-  credential-verification,
-  prerequisite-gate-api,
-  prerequisite-gate-impl,
-  screenshot-testing,
-  sdk,
-  ui:ui-api,
+  analytics
+  credential-verification
+  prerequisite-gate-api
+  prerequisite-gate-impl
+  screenshot-testing
+  sdk
+  ui:ui-api
   ui:ui-impl
 )
 PLACEHOLDER_EXCLUDES=()
