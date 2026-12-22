@@ -10,8 +10,11 @@ import uk.gov.onelogin.sharing.orchestration.session.StateContainer
 interface HolderSession :
     Completable,
     StateContainer.Complete<HolderSessionState> {
-    val sessionContext: HolderSessionContext
+    val sessionContext: HolderSessionContext?
 
+    /**
+     * Applies [update] to the current context. No-op when context is null.
+     */
     fun updateSessionContext(update: (HolderSessionContext) -> HolderSessionContext)
 
     /**

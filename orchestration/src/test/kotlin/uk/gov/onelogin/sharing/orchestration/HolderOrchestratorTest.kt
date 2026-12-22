@@ -884,7 +884,7 @@ class HolderOrchestratorTest {
         advanceUntilIdle()
 
         val currentSession = sessionFactory.getCurrentSession()
-        assertEquals(1u, currentSession.sessionContext.decryptCounter)
+        assertEquals(1u, currentSession.sessionContext?.decryptCounter)
 
         orchestrator.holderSessionState.test {
             assertEquals(
@@ -914,7 +914,7 @@ class HolderOrchestratorTest {
             assertThat(awaitItem(), isAwaitingUserConsent())
         }
 
-        assertEquals(2u, currentSession.sessionContext.decryptCounter)
+        assertEquals(2u, currentSession.sessionContext?.decryptCounter)
     }
 
     /**
@@ -948,7 +948,7 @@ class HolderOrchestratorTest {
             val authenticatedReaderRequest =
                 sessionFactory.getCurrentSession()
                     .sessionContext
-                    .authenticatedReaderRequest
+                    ?.authenticatedReaderRequest
 
             assertEquals(
                 FakeAuthenticatedReaderRequestFactory.DEFAULT_PRIVACY_POLICY_URL,
@@ -1091,7 +1091,7 @@ class HolderOrchestratorTest {
         assertEquals(1u, fakeCryptoService.lastEncryptCounter)
         assertEquals(
             2u,
-            sessionFactory.getCurrentSession().sessionContext.encryptCounter
+            sessionFactory.getCurrentSession().sessionContext?.encryptCounter
         )
         assertThat(orchestrator.holderSessionState.value, isAwaitingVerifierResolution())
     }
@@ -1271,7 +1271,7 @@ class HolderOrchestratorTest {
         assertEquals(1, fakeCryptoService.lastEncryptCounter?.toInt())
         assertEquals(
             2u,
-            sessionFactory.getCurrentSession().sessionContext.encryptCounter
+            sessionFactory.getCurrentSession().sessionContext?.encryptCounter
         )
         assertThat(orchestrator.holderSessionState.value, isAwaitingVerifierResolution())
     }
@@ -1557,7 +1557,7 @@ class HolderOrchestratorTest {
         assert("provided credential matches DeviceRequest docType" in logger)
 
         val session = sessionFactory.getCurrentSession()
-        val validatedCredential = session.sessionContext.validatedCredential
+        val validatedCredential = session.sessionContext?.validatedCredential
         assertEquals("test-credential-id", validatedCredential?.credentialId)
     }
 
@@ -2388,7 +2388,7 @@ class HolderOrchestratorTest {
             assertEquals(1, fakeReaderAuth.authenticateCalls)
 
             val storedReq =
-                sessionFactory.getCurrentSession().sessionContext.authenticatedReaderRequest
+                sessionFactory.getCurrentSession().sessionContext?.authenticatedReaderRequest
             assertEquals(mockUri, storedReq?.privacyPolicyUrl)
             assertEquals(expectedOrgName, storedReq?.readerOrganizationName)
         }

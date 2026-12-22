@@ -105,7 +105,8 @@ class HolderOrchestrator(
     private val currentSession: HolderSession get() = checkNotNull(sessions.current) {
         "No active Holder session"
     }
-    private val currentContext: HolderSessionContext get() = currentSession.sessionContext
+    private val currentContext: HolderSessionContext
+        get() = checkNotNull(currentSession.sessionContext) { "No session context" }
     private val sessionState: HolderSessionState get() = currentSession.currentState.value
 
     private val postPreflightChecks: () -> Unit = { sessions.post { performPreflightChecks() } }
@@ -637,7 +638,7 @@ class HolderOrchestrator(
                     )
                 }
 
-                currentSession.sessionContext.authenticatedReaderRequest?.let {
+                currentSession.sessionContext?.authenticatedReaderRequest?.let {
                     logger.debug(logTag, "privacy policy = ${it.privacyPolicyUrl}")
                     logger.debug(logTag, "organisation name = ${it.readerOrganizationName}")
                 }

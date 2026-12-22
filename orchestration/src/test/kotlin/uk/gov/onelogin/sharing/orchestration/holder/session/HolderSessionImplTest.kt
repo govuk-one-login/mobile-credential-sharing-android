@@ -211,4 +211,11 @@ class HolderSessionImplTest {
             StateContainerMatchers.hasCurrentState(state)
         )
     }
+
+    @Test
+    fun `updateSessionContext does nothing when there is no context`() {
+        val session = HolderSessionImpl(logger = logger, initialContext = null)
+        session.updateSessionContext { holderSessionContextStub }
+        Assert.assertNull(session.sessionContext)
+    }
 }
