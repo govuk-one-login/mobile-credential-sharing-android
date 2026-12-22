@@ -18,6 +18,24 @@ if [[ "${CLEAN_MANAGED_DEVICES}" == "true" ]]; then
   ./gradlew cleanManagedDevices
 fi
 
+# Modules that contain a placeholder instrumentation test that can't be deleted due to coverage
+# report requirement.
+PLACEHOLDER_MODULES=(
+  analytics,
+  credential-verification,
+  prerequisite-gate-api,
+  prerequisite-gate-impl,
+  screenshot-testing,
+  sdk,
+  ui:ui-api,
+  ui:ui-impl
+)
+PLACEHOLDER_EXCLUDES=()
+for module in "${PLACEHOLDER_MODULES}"; do
+  PLACEHOLDER_EXCLUDES+=(--exclude-task ":${module}:aospAtdApi34Pixel9DebugAndroidTest")
+  PLACEHOLDER_EXCLUDES+=(--exclude-task ":${module}:createManagedDeviceDebugAndroidTestCoverageReport")
+done
+
 # The `"${@}" appends additional input to the command, like so:
 # `./scripts/test/instrumentation --debug` -> adds `--debug` to the command.
 ./gradlew \
@@ -25,5 +43,6 @@ fi
     createManagedDeviceDebugAndroidTestCoverageReport \
     --exclude-task :iso18013-6-tests:aospAtdApi34Pixel9DebugAndroidTest \
     --exclude-task :iso18013-6-tests:createManagedDeviceDebugAndroidTestCoverageReport \
+    "${PLACEHOLDER_EXCLUDES[@]}" \
     --max-workers="${WORKER_COUNT}" \
     "${@}"
