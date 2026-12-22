@@ -10,6 +10,7 @@ import java.security.interfaces.ECPrivateKey
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import uk.gov.logging.api.v3.Logger
@@ -189,7 +190,7 @@ class HolderOrchestrator(
         if (prerequisiteCheck.isEmpty()) {
             safeTransitionTo(HolderSessionState.ReadyToPresent)
 
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 peripheralBluetoothTransport.start(
                     serviceUuid = currentContext.sessionUuid
                 )
@@ -278,7 +279,7 @@ class HolderOrchestrator(
             }
         } catch (e: IllegalStateException) {
             consentInFlight = false
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 sendTerminationAndFail(e)
             }
         }
@@ -411,7 +412,7 @@ class HolderOrchestrator(
                 encryptCounter = context.encryptCounter
             )
 
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 terminateSession(
                     finalState = HolderSessionState.Complete.Success(
                         HolderSessionState.Complete.SuccessReason.Denied
@@ -420,7 +421,7 @@ class HolderOrchestrator(
                 )
             }
         } catch (e: IllegalStateException) {
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 sendTerminationAndFail(e)
             }
         }
@@ -434,7 +435,7 @@ class HolderOrchestrator(
         if (sessions.current?.isComplete() != false) return
         signingJob?.cancel()
         consentInFlight = false
-        sessions.postFor(currentSession) {
+        sessions.launch {
             terminateSession(
                 finalState = HolderSessionState.Complete.Cancelled,
                 sessionDataToSend = null,
@@ -452,12 +453,11 @@ class HolderOrchestrator(
     private fun releaseBehaviour() {
         val session = sessions.current ?: return
         val state = session.currentState.value
-        val journeyInProgress = state !is HolderSessionState.NotStarted &&
-            state !is HolderSessionState.SendingTermination &&
-            !state.isComplete()
+        // SendingTermination included: release cancels the termination in flight, so it ends End
+        // itself
+        val bluetoothRunning = state !is HolderSessionState.NotStarted && !state.isComplete()
 
-        if (journeyInProgress) {
-            // must run even though session is released
+        if (bluetoothRunning) {
             teardownJob = sessions.post { holderSessionTerminator.terminate() }
         }
         engagementTimer.stop()
@@ -474,8 +474,9 @@ class HolderOrchestrator(
     private fun enterGraceWindow() {
         val session = currentSession
         session.updateEngagementPresentation { it.withoutQr() }
+        val refresh = sessions.launch(CoroutineStart.LAZY) { refreshEngagementSession() }
         engagementTimer.start(engagementTimingPolicy.graceDelay) {
-            sessions.postFor(session) { refreshEngagementSession() }.join()
+            refresh?.join()
         }
     }
 
@@ -494,6 +495,8 @@ class HolderOrchestrator(
             sendEndCommand = false
         )
 
+        // this coroutine belongs to the session being replaced, and replace() cancels it
+        // everything below must not suspend
         sessions.replace()
 
         oldSession.transitionTo(HolderSessionState.Complete.Expired)
@@ -577,7 +580,7 @@ class HolderOrchestrator(
 
             is InboundMessageType.Unknown -> {
                 logger.error(logTag, UNRECOGNISED_MESSAGE, LoggerException(UNRECOGNISED_MESSAGE))
-                sessions.postFor(currentSession) {
+                sessions.launch {
                     sendTerminationAndFail(
                         IllegalStateException(UNRECOGNISED_MESSAGE)
                     )
@@ -649,7 +652,7 @@ class HolderOrchestrator(
                         PORTRAIT_POLICY_VIOLATION,
                         IllegalArgumentException(PORTRAIT_POLICY_VIOLATION)
                     )
-                    sessions.postFor(currentSession) {
+                    sessions.launch {
                         handlePolicyViolation()
                     }
                     return
@@ -666,19 +669,19 @@ class HolderOrchestrator(
                 return
             }
         } catch (e: ReaderAuthenticationFailure) {
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 handleReaderAuthFailure(e)
             }
         } catch (e: DeviceRequestValidationException) {
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 handleDeviceRequestValidationFailure(e)
             }
         } catch (e: DeviceRequestDecodingException) {
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 handleDeviceRequestFailure(e)
             }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 sendTerminationAndFail(e)
             }
         }
@@ -698,7 +701,7 @@ class HolderOrchestrator(
                 message,
                 IllegalStateException(message)
             )
-            sessions.postFor(currentSession) {
+            sessions.launch {
                 sendTerminationAndFail(
                     IllegalStateException(
                         "Sequencing violation: message received in state $currentState"
@@ -710,7 +713,7 @@ class HolderOrchestrator(
 
         return (currentContext.keyPair?.private as? ECPrivateKey).also { keypair ->
             if (keypair == null) {
-                sessions.postFor(currentSession) {
+                sessions.launch {
                     sendTerminationAndFail(
                         IllegalStateException("Invalid or missing keypair")
                     )
@@ -1005,7 +1008,7 @@ class HolderOrchestrator(
 
     private fun failWith(message: String, reason: SessionErrorReason) {
         logger.warning(logTag, message)
-        sessions.postFor(currentSession) {
+        sessions.launch {
             terminateSession(
                 finalState = HolderSessionState.Complete.Failed(
                     SessionError(message = message, reason = reason)
@@ -1032,8 +1035,9 @@ class HolderOrchestrator(
         try {
             session.transitionTo(state)
             if (state is HolderSessionState.PresentingEngagement) {
+                val graceWindow = sessions.launch(CoroutineStart.LAZY) { enterGraceWindow() }
                 engagementTimer.start(engagementTimingPolicy.qrVisibleDuration) {
-                    sessions.postFor(session) { enterGraceWindow() }.join()
+                    graceWindow?.join()
                 }
             } else {
                 engagementTimer.stop()
@@ -1126,7 +1130,7 @@ class HolderOrchestrator(
                         )
                     )
                 }
-                sessions.postFor(currentSession) { terminateSession(finalState) }
+                sessions.launch { terminateSession(finalState) }
             }
 
             is HolderSessionState.ProcessingEstablishment,
@@ -1146,13 +1150,13 @@ class HolderOrchestrator(
             }
 
             is HolderSessionState.AwaitingVerifierResolution -> {
-                sessions.postFor(currentSession) {
+                sessions.launch {
                     terminateSession(finalState = HolderSessionState.Complete.Success())
                 }
             }
 
             else -> {
-                sessions.postFor(currentSession) {
+                sessions.launch {
                     terminateSession(finalState = HolderSessionState.Complete.Cancelled)
                 }
             }

@@ -595,6 +595,23 @@ class HolderOrchestratorTest {
     }
 
     @Test
+    fun `Releasing while sending termination tells the Verifier and releases the session`() =
+        runTest {
+            initialStates[0] = HolderSessionState.SendingTermination
+            val holderSessionTerminator = FakeHolderSessionTerminator()
+            val orchestrator = createOrchestrator(holderSessionTerminator = holderSessionTerminator)
+            backgroundScope.launch {
+                orchestrator.holderSessionState.collect {}
+            }
+
+            orchestrator.release()
+            advanceUntilIdle()
+
+            assertEquals(1, holderSessionTerminator.terminateCalls)
+            assertNull(orchestrator.holderSessionState.value)
+        }
+
+    @Test
     fun `Starting after a release creates a new HolderSession`() = runTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)

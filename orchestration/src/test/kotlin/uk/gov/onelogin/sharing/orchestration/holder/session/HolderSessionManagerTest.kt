@@ -7,6 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,6 +160,49 @@ class HolderSessionManagerTest {
     }
 
     @Test
+    fun `a lazily launched job runs in its session when started`() = runTest {
+        val manager = createManager()
+        val opened = manager.open()
+        var ranWith: HolderSession? = null
+
+        val job = manager.launch(CoroutineStart.LAZY) { ranWith = it }
+        runCurrent()
+        assertNull(ranWith)
+
+        job?.start()
+        runCurrent()
+        assertSame(opened, ranWith)
+    }
+
+    @Test
+    fun `a lazily launched job never runs once its session is released`() = runTest {
+        val manager = createManager()
+        manager.open()
+        var ran = false
+
+        val job = manager.launch(CoroutineStart.LAZY) { ran = true }
+        manager.release()
+        job?.start()
+        runCurrent()
+
+        assertFalse(ran)
+    }
+
+    @Test
+    fun `a lazily launched job runs once its session is replaced`() = runTest {
+        val manager = createManager()
+        manager.open()
+        var ran = false
+
+        val job = manager.launch(CoroutineStart.LAZY) { ran = true }
+        manager.replace()
+        job?.start()
+        runCurrent()
+
+        assertFalse(ran)
+    }
+
+    @Test
     fun `replace opens a new session`() = runTest {
         val manager = createManager()
         manager.open()
@@ -250,62 +294,5 @@ class HolderSessionManagerTest {
         runCurrent()
 
         assertEquals(listOf(1, 2, 3), order)
-    }
-
-    @Test
-    fun `postFor runs when the session is still current`() = runTest {
-        val manager = createManager()
-        val session = checkNotNull(manager.open())
-        var ran = false
-
-        manager.postFor(session) { ran = true }
-        runCurrent()
-
-        assertTrue(ran)
-    }
-
-    @Test
-    fun `postFor skips work for a session released before it starts`() = runTest {
-        val manager = createManager()
-        val session = checkNotNull(manager.open())
-        var ran = false
-
-        manager.postFor(session) { ran = true }
-        manager.release()
-        runCurrent()
-
-        assertFalse(ran)
-    }
-
-    @Test
-    fun `postFor skips work for a session replaced before it starts`() = runTest {
-        val manager = createManager()
-        val session = checkNotNull(manager.open())
-        var ran = false
-
-        manager.postFor(session) { ran = true }
-        manager.replace()
-        runCurrent()
-
-        assertFalse(ran)
-    }
-
-    @Test
-    fun `postFor is not cancelled by a release once started`() = runTest {
-        val manager = createManager()
-        val session = checkNotNull(manager.open())
-        val gate = CompletableDeferred<Unit>()
-        var finished = false
-
-        manager.postFor(session) {
-            gate.await()
-            finished = true
-        }
-        runCurrent()
-        manager.release()
-        gate.complete(Unit)
-        runCurrent()
-
-        assertTrue(finished)
     }
 }

@@ -2,6 +2,7 @@ package uk.gov.onelogin.sharing.orchestration.holder.session
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -22,12 +23,30 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionFactory
  *
  * - At most one [HolderSession] exists at a time. There is none until [open] is called, and none
  * after [release].
- * - Everything that touches the session runs on a single-threaded [dispatcher]. Callers enter it
- * with [post] or [run].
- * - Work tied to a session runs in that session's own scope via [launch], which is called when the
- * session is released or replaced.
- * - A session that is released or replaced is wiped first, its [HolderSessionContext] is reset,
- * so the session no longer references any key material.
+ * - A session that is released or replaced is wiped first - its [HolderSessionContext] is reset so
+ * the session no longer references any key material.
+ *
+ * ## Threading
+ *
+ * Everything that touches the session runs on a single-threaded [dispatcher], so that accessing
+ * and mutating it can't interleave with a release or replace.
+ *
+ * | Use | For | Lives |
+ * |-----|-----|-------|
+ * | [post] | Work that outlives a journey | As long as the manager |
+ * | [launch] | Everything else | Until the session is released or replaced |
+ *
+ * Use [post] only when the work must run regardless if there's a session, or must finish after
+ * the session has gone. In the orchestrator that encompasses three things:
+ * - `start()`, which runs before there is a session to launch into
+ * - The Bluetooth state collector, whichs live as long as the orchestrator
+ * - The Bluetooth teardown queued by `release()`, which must finished after the session is gone.
+ *
+ * Everything else uses [launch]. Work launched for a session is canceled when that session is
+ * released or replaced, so it can never act on a new session.
+ *
+ * Both run on the same thread, so neither needs locks/synchronisation. Code that suspends must
+ * still check that the session it started with is current when it resumes.
  */
 class HolderSessionManager(
     parentScope: CoroutineScope,
@@ -82,26 +101,30 @@ class HolderSessionManager(
     }
 
     /**
-     * Runs [block] on the session thread without waiting for it
+     * Runs [block] on the session thread without waiting for it.
+     *
+     * The work is not tied to a session: it runs even if there is no current session, and it isn't
+     * canceled by [release] or [replace]. Only use this for work that must outlive a journey (see
+     * class documentation). For anything that belongs to a session, use [launch].
      */
     fun post(block: suspend CoroutineScope.() -> Unit): Job = scope.launch(block = block)
 
     /**
-     * Runs [block] on the session thread, but only if [session] is still current. Once started,
-     * it's not cancelled by release or replace - Use if for work that must complete, e.g.
-     * termination.
-     */
-    fun postFor(session: HolderSession, block: suspend CoroutineScope.() -> Unit): Job =
-        scope.launch { if (current === session) block() }
-
-    /**
-     * Runs [block] in the current session's scope. The work is cancelled if teh session is
+     * Runs [block] in the current session's scope. The work is canceled if the session is
      * released or replaced.
+     *
+     * The session is captured when this is called, not when the work runs. To set up work that
+     * should only run later (e.g. a timer callback), pass [CoroutineStart.LAZY] and start the
+     * returned job when it's due. A job whose session has gone is already canceled, and so does
+     * nothing.
      */
-    fun launch(block: suspend CoroutineScope.(HolderSession) -> Unit): Job? {
+    fun launch(
+        start: CoroutineStart = CoroutineStart.DEFAULT,
+        block: suspend CoroutineScope.(HolderSession) -> Unit
+    ): Job? {
         val target = current ?: return null
         val targetScope = sessionScope ?: return null
-        return targetScope.launch { block(target) }
+        return targetScope.launch(start = start) { block(target) }
     }
 
     private fun createSession(): HolderSession {
