@@ -455,16 +455,25 @@ class HolderOrchestrator(
         }
     }
 
-    override fun reset() {
-        sessionManager.post { resetBehaviour() }
+    override fun reset() = release()
+
+    override fun release() {
+        sessionManager.post { releaseBehaviour() }
     }
 
-    private fun resetBehaviour() {
-        if (sessionManager.current == null) return
+    private fun releaseBehaviour() {
+        val session = sessionManager.current ?: return
+        val state = session.currentState.value
+
+        val isBluetoothRunning = state !is HolderSessionState.NotStarted && !state.isComplete()
+        if (isBluetoothRunning) {
+            sessionManager.post { holderSessionTerminator.terminate() }
+        }
+
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight = false
-        sessionManager.refresh()
+        sessionManager.end()
         logger.debug(
             logTag,
             createSessionResetMessage(Orchestrator.Holder.JOURNEY_NAME)

@@ -13,6 +13,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -529,7 +530,7 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Resetting the orchestrator creates new key material`() = runTest {
+    fun `Resetting the orchestrator creates no new key material`() = runTest {
         val contextFactory = createContextFactory()
         val orchestrator = createOrchestrator(contextFactory = contextFactory)
         backgroundScope.launch {
@@ -537,22 +538,118 @@ class HolderOrchestratorTest {
         }
 
         orchestrator.reset()
-        assertEquals(1, contextFactory.createCount)
+        advanceUntilIdle()
+
+        assertEquals(0, contextFactory.createCount)
     }
 
     @Test
-    fun `Resetting the orchestrator leaves the previous key material in place`() = runTest {
+    fun `Resetting the orchestrator drops the key material`() = runTest {
         val sessionFactory = createSessionFactory()
         val orchestrator = createOrchestrator(sessionFactory = sessionFactory)
         backgroundScope.launch {
             orchestrator.holderSessionState.collect { }
         }
-        val initialSession = sessionFactory.getCurrentSession()
-        val previousContext = initialSession.sessionContext
 
         orchestrator.reset()
+        advanceUntilIdle()
 
-        assertEquals(previousContext, initialSession.sessionContext)
+        assertNull(sessionFactory.getCurrentSession().sessionContext)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a live session tells the Verifier and drops the key material`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            holderSessionTerminator = holderSessionTerminator
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(1, holderSessionTerminator.terminateCalls)
+        assertNull(sessionFactory.getCurrentSession().sessionContext)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing while sending termination tells the Verifier`() = runTest {
+        initialStates[0] = HolderSessionState.SendingTermination
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(holderSessionTerminator = holderSessionTerminator)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(1, holderSessionTerminator.terminateCalls)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a completed session does not contact the Verifier`() = runTest {
+        initialStates[0] = HolderSessionState.Complete.Success()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(holderSessionTerminator = holderSessionTerminator)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Releasing a session that never started does not contact the Verifier`() = runTest {
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val orchestrator = createOrchestrator(holderSessionTerminator = holderSessionTerminator)
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting after a release creates new key material`() = runTest {
+        val contextFactory = createContextFactory()
+        val orchestrator = createOrchestrator(
+            contextFactory = contextFactory,
+            sessionHasContext = false
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+
+        orchestrator.release()
+        advanceUntilIdle()
+
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(2, contextFactory.createCount)
+        assertTrue(orchestrator.holderSessionState.value is HolderSessionState.PresentingEngagement)
     }
 
     @Test
