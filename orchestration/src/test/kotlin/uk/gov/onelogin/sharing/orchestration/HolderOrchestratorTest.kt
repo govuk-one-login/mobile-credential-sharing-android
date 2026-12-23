@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -626,6 +627,83 @@ class HolderOrchestratorTest {
 
         assertEquals(0, holderSessionTerminator.terminateCalls)
         assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting waits for a released session to finish telling the Verifier`() = runTest {
+        val contextFactory = createContextFactory()
+        val teardownGate = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator(
+            contextFactory = contextFactory,
+            holderSessionTerminator = HolderSessionTerminator { teardownGate.await() },
+            sessionHasContext = false
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+
+        orchestrator.release()
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(1, contextFactory.createCount)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+
+        teardownGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, contextFactory.createCount)
+        assertTrue(orchestrator.holderSessionState.value is HolderSessionState.PresentingEngagement)
+    }
+
+    @Test
+    fun `Releasing while a start is waiting for teardown cancels the start`() = runTest {
+        val contextFactory = createContextFactory()
+        val teardownGate = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator(
+            contextFactory = contextFactory,
+            holderSessionTerminator = HolderSessionTerminator { teardownGate.await() },
+            sessionHasContext = false
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.start()
+        advanceUntilIdle()
+
+        orchestrator.release()
+        orchestrator.start()
+        orchestrator.release()
+        advanceUntilIdle()
+
+        teardownGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, contextFactory.createCount)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting after releasing a session that never used Bluetooth does not wait`() = runTest {
+        val contextFactory = createContextFactory()
+        val orchestrator = createOrchestrator(
+            contextFactory = contextFactory,
+            holderSessionTerminator = HolderSessionTerminator { awaitCancellation() }
+        )
+        backgroundScope.launch {
+            orchestrator.holderSessionState.collect {}
+        }
+
+        orchestrator.release()
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(1, contextFactory.createCount)
+        assertTrue(orchestrator.holderSessionState.value is HolderSessionState.PresentingEngagement)
     }
 
     @Test

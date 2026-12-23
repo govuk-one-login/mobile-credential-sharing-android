@@ -106,6 +106,8 @@ class HolderOrchestrator(
     private var transportStateJob: Job? = null
     private var consentInFlight = false
     private var signingJob: Job? = null
+    private var teardownJob: Job? = null
+    private var pendingStart: Job? = null
 
     private val currentSession: HolderSession
         get() = checkNotNull(sessionManager.current) { "No active session" }
@@ -135,7 +137,24 @@ class HolderOrchestrator(
     }
 
     override fun start() {
-        sessionManager.post { startBehaviour() }
+        sessionManager.post { requestStart() }
+    }
+
+    private fun requestStart() {
+        val teardown = teardownJob?.takeIf { it.isActive }
+        if (teardown == null) {
+            startBehaviour()
+            return
+        }
+
+        // a released session is still tearing down
+        // start once finished, so new session's advertising can't overlap
+        pendingStart?.cancel()
+        pendingStart = sessionManager.post {
+            teardown.join()
+            pendingStart = null
+            startBehaviour()
+        }
     }
 
     private fun startBehaviour() {
@@ -462,12 +481,17 @@ class HolderOrchestrator(
     }
 
     private fun releaseBehaviour() {
+        // leaving again before a waiting start has run means it should never run
+        pendingStart?.cancel()
+        pendingStart = null
+
         val session = sessionManager.current ?: return
         val state = session.currentState.value
 
         val isBluetoothRunning = state !is HolderSessionState.NotStarted && !state.isComplete()
         if (isBluetoothRunning) {
-            sessionManager.post { holderSessionTerminator.terminate() }
+            // must complete even if session ends
+            teardownJob = sessionManager.post { holderSessionTerminator.terminate() }
         }
 
         engagementTimer.stop()
