@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HolderUiHarness">
+
+        <!-- Launcher: lets a tester pick a scenario by hand. -->
+        <activity
+            android:name=".ScenarioPickerActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Runs one scenario. Also the deep link target for automation:
+            uigov-harness://holder/<scenarioId>[?delayMs=<millis>]
+        -->
+        <activity
+            android:name=".HolderScenarioActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="holder"
+                    android:scheme="uigov-harness" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

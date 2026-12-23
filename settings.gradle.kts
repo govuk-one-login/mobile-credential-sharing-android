@@ -50,6 +50,7 @@ listOf(
     ":crypto-service",
     ":exchange-format",
     ":holder",
+    ":holder-ui-harness",
     ":iso18013-6-tests",
     ":orchestration",
     ":prerequisite-gate-api",
