@@ -148,13 +148,13 @@ internal fun ShareCredential(
         }
 
         onDispose {
-            scope.launch {
-                orchestrator.reset()
-                Log.d(
-                    "ShareCredential",
-                    "Reset orchestrator due to UI leaving the composition"
-                )
-            }
+            // called directly: the scope is being cancelled as the composable leaves, so a
+            // launched call may never run
+            orchestrator.reset()
+            Log.d(
+                "ShareCredential",
+                "Reset orchestrator due to UI leaving the composition"
+            )
         }
     }
 

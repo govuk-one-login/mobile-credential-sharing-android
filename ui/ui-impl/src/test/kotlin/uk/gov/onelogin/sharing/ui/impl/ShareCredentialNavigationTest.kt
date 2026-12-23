@@ -61,7 +61,7 @@ class ShareCredentialNavigationTest {
     }
 
     @Test
-    fun `Leaving the composition resets the orchestrator`() = runTest {
+    fun `Leaving the composition releases the orchestrator`() = runTest {
         composeTestRule.run {
             setContent {
                 controller = TestNavHostController(LocalContext.current).apply {
@@ -84,7 +84,7 @@ class ShareCredentialNavigationTest {
             waitUntil(
                 "Couldn't find expected log contents: ${loggingFile.readLines()}"
             ) {
-                "D/ShareCredential: Reset orchestrator due to UI leaving the composition" in
+                "D/ShareCredential: Released orchestrator due to UI leaving the composition" in
                     loggingFile
             }
         }

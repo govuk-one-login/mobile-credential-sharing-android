@@ -21,6 +21,7 @@ class FakeOrchestrator(
     var startCount: Int = 0,
     var cancelCount: Int = 0,
     var resetCount: Int = 0,
+    var releaseCount: Int = 0,
     var denyConsentCount: Int = 0,
     private val onConfirmConsent: () -> Unit = {}
 ) : Orchestrator.Holder,
@@ -28,6 +29,11 @@ class FakeOrchestrator(
     Resettable {
 
     override val holderSessionState: StateFlow<HolderSessionState> = initialHolderState
+
+    override fun release() {
+        releaseCount++
+    }
+
     override val verifierSessionState: StateFlow<VerifierSessionState> = initialVerifierState
 
     override suspend fun processQrCode(qrCode: String?) {

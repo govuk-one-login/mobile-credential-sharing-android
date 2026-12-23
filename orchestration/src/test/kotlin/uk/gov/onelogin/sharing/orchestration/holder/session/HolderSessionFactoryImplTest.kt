@@ -1,9 +1,9 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import kotlin.test.Test
+import kotlin.test.assertNull
 import org.hamcrest.Matcher
 import uk.gov.logging.api.v3.MemorisedLogger
-import uk.gov.onelogin.sharing.cryptoService.FakeSessionSecurity
-import uk.gov.onelogin.sharing.cryptoService.engagement.FakeEngagementGenerator
 import uk.gov.onelogin.sharing.orchestration.holder.session.matchers.HolderSessionStateMatchers
 import uk.gov.onelogin.sharing.orchestration.session.SessionFactoryImplTest
 import uk.gov.onelogin.sharing.orchestration.session.StateContainer
@@ -13,11 +13,12 @@ class HolderSessionFactoryImplTest :
     SessionFactoryImplTest<StateContainer<in HolderSessionState>> {
 
     private val logger = MemorisedLogger()
-    override val factory: HolderSessionFactory = HolderSessionFactory(
-        logger = logger,
-        sessionSecurity = FakeSessionSecurity(),
-        engagementGenerator = FakeEngagementGenerator("")
-    )
+    override val factory: HolderSessionFactory = HolderSessionFactory(logger = logger)
     override val assertion: Matcher<StateContainer<in HolderSessionState>> =
         StateContainerMatchers.hasCurrentState(HolderSessionStateMatchers.isNotStarted())
+
+    @Test
+    fun `creates a session without key material`() {
+        assertNull(factory.create().sessionContext)
+    }
 }

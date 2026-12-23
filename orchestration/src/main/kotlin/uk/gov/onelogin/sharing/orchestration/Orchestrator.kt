@@ -27,6 +27,12 @@ interface Orchestrator : Resettable {
     interface Holder : Orchestrator {
         val holderSessionState: StateFlow<HolderSessionState>
 
+        /**
+         * Ends the current session. Tells the Verifier if Bluetooth may still be running, stops
+         * the session's work, and drops key material. No-op when no active session
+         */
+        fun release()
+
         suspend fun confirmConsent()
 
         suspend fun denyConsent()
