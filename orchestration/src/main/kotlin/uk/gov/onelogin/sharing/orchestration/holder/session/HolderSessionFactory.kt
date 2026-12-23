@@ -8,15 +8,15 @@ import uk.gov.onelogin.sharing.orchestration.session.SessionFactory
 /**
  * [SessionFactory] implementation that provides new instances of [HolderSession].
  *
+ * The session starts without key material. [HolderSessionManager] provides a
+ * [HolderSessionContext] from [HolderSessionContextFactory] when the user starts sharing.
+ *
  * @see uk.gov.onelogin.sharing.orchestration.HolderOrchestrator
  */
 @ContributesBinding(scope = AppScope::class)
-class HolderSessionFactory(
-    private val logger: Logger,
-    private val contextFactory: SessionFactory<HolderSessionContext>
-) : SessionFactory<HolderSession> {
+class HolderSessionFactory(private val logger: Logger) : SessionFactory<HolderSession> {
     override fun create(): HolderSession = HolderSessionImpl(
         logger = logger,
-        initialContext = contextFactory.create()
+        initialContext = null
     )
 }

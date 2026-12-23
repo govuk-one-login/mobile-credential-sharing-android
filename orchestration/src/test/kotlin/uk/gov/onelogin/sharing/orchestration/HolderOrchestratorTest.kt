@@ -9,7 +9,9 @@ import io.mockk.mockk
 import java.security.GeneralSecurityException
 import java.security.cert.X509Certificate
 import java.util.UUID
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -179,6 +181,7 @@ class HolderOrchestratorTest {
             FakePeripheralBluetoothTransport(),
         sessionFactory: SessionFactory<HolderSessionImpl> = createSessionFactory(),
         contextFactory: SessionFactory<HolderSessionContext> = createContextFactory(),
+        sessionHasContext: Boolean = true,
         holderCryptoService: HolderCryptoService = HolderCryptoServiceImpl(
             sessionSecurity = FakeSessionSecurity(),
             logger = logger
@@ -213,7 +216,9 @@ class HolderOrchestratorTest {
         engagementTimer = engagementTimer,
         sessionManager = HolderSessionManager(
             parentScope = scope,
-            session = sessionFactory.create(),
+            session = sessionFactory.create().apply {
+                if (!sessionHasContext) replaceSessionContext(null)
+            },
             contextFactory = contextFactory,
             dispatcher = mainDispatcherRule.testDispatcher
         )
@@ -464,10 +469,63 @@ class HolderOrchestratorTest {
     }
 
     @Test
-    fun `Constructing the orchestrator creates key material`() = runTest {
+    fun `Constructing the orchestrator creates no key material`() = runTest {
         val sessionFactory = createSessionFactory()
-        createOrchestrator(sessionFactory = sessionFactory)
-        assertEquals(1, sessionFactory.createCount)
+        val contextFactory = createContextFactory()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            contextFactory = contextFactory,
+            sessionHasContext = false
+        )
+
+        assertEquals(0, contextFactory.createCount)
+        assertNull(sessionFactory.getCurrentSession().sessionContext)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
+    }
+
+    @Test
+    fun `Starting the orchestrator creates key material exactly once`() = runTest {
+        val sessionFactory = createSessionFactory()
+        val contextFactory = createContextFactory()
+        val orchestrator = createOrchestrator(
+            sessionFactory = sessionFactory,
+            contextFactory = contextFactory,
+            sessionHasContext = false
+        )
+        backgroundScope.launch { orchestrator.holderSessionState.collect {} }
+
+        orchestrator.start()
+        orchestrator.start()
+        advanceUntilIdle()
+
+        assertEquals(1, contextFactory.createCount)
+        assertNotNull(sessionFactory.getCurrentSession().sessionContext)
+        assertThat(orchestrator.holderSessionState.value, inPresentingEngagement())
+    }
+
+    @Test
+    fun `Entry points before starting do nothing`() = runTest {
+        val contextFactory = createContextFactory()
+        val holderSessionTerminator = FakeHolderSessionTerminator()
+        val transport = FakePeripheralBluetoothTransport()
+        val orchestrator = createOrchestrator(
+            peripheralBluetoothTransport = transport,
+            contextFactory = contextFactory,
+            holderSessionTerminator = holderSessionTerminator,
+            sessionHasContext = false
+        )
+        backgroundScope.launch { orchestrator.holderSessionState.collect {} }
+
+        orchestrator.cancel()
+        orchestrator.reset()
+        orchestrator.confirmConsent()
+        orchestrator.denyConsent()
+        transport.emitState(PeripheralBluetoothState.Connected(DEVICE_ADDRESS))
+        advanceUntilIdle()
+
+        assertEquals(0, contextFactory.createCount)
+        assertEquals(0, holderSessionTerminator.terminateCalls)
+        assertEquals(HolderSessionState.NotStarted, orchestrator.holderSessionState.value)
     }
 
     @Test

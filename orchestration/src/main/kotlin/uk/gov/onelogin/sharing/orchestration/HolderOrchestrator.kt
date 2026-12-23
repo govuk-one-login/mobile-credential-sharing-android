@@ -117,7 +117,11 @@ class HolderOrchestrator(
         get() = checkNotNull(currentSession.sessionContext) { "No session context" }
 
     private val postPreflightChecks: () -> Unit = {
-        sessionManager.post { performPreflightChecks() }
+        sessionManager.post {
+            if (sessionManager.current != null) {
+                performPreflightChecks()
+            }
+        }
     }
 
     override val holderSessionState: StateFlow<HolderSessionState> = sessionManager.state
@@ -135,7 +139,9 @@ class HolderOrchestrator(
     }
 
     private fun startBehaviour() {
-        if (currentSession.isComplete()) {
+        val session = sessionManager.current ?: checkNotNull(sessionManager.start())
+
+        if (session.isComplete()) {
             consentInFlight = false
             sessionManager.refresh()
             logger.debug(
@@ -240,6 +246,7 @@ class HolderOrchestrator(
     }
 
     private fun confirmConsentBehaviour() {
+        if (sessionManager.current == null) return
         // Guard against re-entry (e.g. double taps). Because signing now suspends on the
         // consumer's local-auth prompt, the session state remains AwaitingUserConsent until
         // execute() completes, so the state check alone cannot prevent concurrent submissions.
@@ -393,6 +400,8 @@ class HolderOrchestrator(
     }
 
     private fun denyConsentBehaviour() {
+        if (sessionManager.current == null) return
+
         val state = sessionState
         val context = currentContext
         try {
@@ -434,7 +443,7 @@ class HolderOrchestrator(
     }
 
     private fun cancelBehaviour() {
-        if (currentSession.isComplete()) return
+        if (sessionManager.current?.isComplete() != false) return
         signingJob?.cancel()
         consentInFlight = false
         sessionManager.launch {
@@ -451,6 +460,7 @@ class HolderOrchestrator(
     }
 
     private fun resetBehaviour() {
+        if (sessionManager.current == null) return
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight = false
@@ -494,10 +504,10 @@ class HolderOrchestrator(
     }
 
     @Suppress("LongMethod")
-    private suspend fun handleMdocState(state: PeripheralBluetoothState) {
+    private fun handleMdocState(state: PeripheralBluetoothState) {
         logger.debug(logTag, "state = $state")
 
-        val currentState = sessionState
+        val currentState = sessionManager.current?.currentState?.value ?: return
         when {
             currentState.isComplete() -> "Session already complete, ignoring BLE state"
 
