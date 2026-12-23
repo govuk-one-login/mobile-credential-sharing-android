@@ -1,5 +1,9 @@
 package uk.gov.onelogin.sharing.orchestration.holder.session
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
 import java.security.cert.X509Certificate
 import java.security.interfaces.ECPublicKey
 import java.util.UUID
@@ -11,6 +15,11 @@ import uk.gov.onelogin.sharing.cryptoService.engagement.Engagement
 import uk.gov.onelogin.sharing.cryptoService.secureArea.SessionSecurity
 import uk.gov.onelogin.sharing.orchestration.session.SessionFactory
 
+@Inject
+@ContributesBinding(
+    scope = AppScope::class,
+    binding = binding<SessionFactory<HolderSessionContext>>()
+)
 class HolderSessionContextFactory(
     private val logger: Logger,
     private val sessionSecurity: SessionSecurity,
