@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import uk.gov.logging.api.v3.Logger
 import uk.gov.onelogin.sharing.bluetooth.api.peripheral.mdoc.PeripheralBluetoothState
@@ -116,11 +117,14 @@ class HolderOrchestrator(
     private val currentContext: HolderSessionContext
         get() = checkNotNull(currentSession.sessionContext) { "No session context" }
 
+    private val postPreflightChecks: () -> Unit = {
+        sessionManager.post { performPreflightChecks() }
+    }
+
     override val holderSessionState: StateFlow<HolderSessionState> = sessionManager.state
 
     init {
-        sessionManager.start()
-        transportStateJob = appCoroutineScope.launch {
+        transportStateJob = sessionManager.post {
             peripheralBluetoothTransport.state.collect {
                 handleMdocState(it)
             }
@@ -128,6 +132,10 @@ class HolderOrchestrator(
     }
 
     override fun start() {
+        sessionManager.post { starBehaviour() }
+    }
+
+    private fun starBehaviour() {
         if (currentSession.isComplete()) {
             consentInFlight.set(false)
             sessionManager.refresh()
@@ -221,7 +229,7 @@ class HolderOrchestrator(
                     HolderSessionState.Preflight(
                         missingPrerequisites = prerequisiteCheck,
                         enableBluetoothDenied = wasAwaitingBluetoothEnabled,
-                        onComplete = ::performPreflightChecks
+                        onComplete = postPreflightChecks
                     )
                 }
             }.let(::safeTransitionTo)
@@ -229,7 +237,7 @@ class HolderOrchestrator(
     }
 
     override suspend fun confirmConsent() {
-        confirmConsentBehaviour()
+        sessionManager.post { confirmConsentBehaviour() }.join()
     }
 
     private fun confirmConsentBehaviour() {
@@ -387,7 +395,7 @@ class HolderOrchestrator(
     }
 
     override suspend fun denyConsent() {
-        denyConsentBehaviour()
+        sessionManager.post { denyConsentBehaviour() }.join()
     }
 
     private fun denyConsentBehaviour() {
@@ -428,6 +436,10 @@ class HolderOrchestrator(
     }
 
     override fun cancel() {
+        sessionManager.post { cancelBehaviour() }
+    }
+
+    private fun cancelBehaviour() {
         if (currentSession.isComplete()) return
         signingJob?.cancel()
         consentInFlight.set(false)
@@ -441,6 +453,10 @@ class HolderOrchestrator(
     }
 
     override fun reset() {
+        sessionManager.post { resetBehaviour() }
+    }
+
+    private fun resetBehaviour() {
         engagementTimer.stop()
         signingJob?.cancel()
         consentInFlight.set(false)
