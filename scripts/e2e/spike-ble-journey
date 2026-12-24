@@ -9,20 +9,35 @@
 #   approves consent on the holder and checks both result screens.
 #
 # Prerequisites (see the PR description for setup and caveats):
-# - AVDs e2eHolder and e2eVerifier on a non-ATD API 34 image
 # - debug APK built (./gradlew :app:assembleDebug)
-# - grpcurl and zbarimg on PATH
+# - grpcurl, zbarimg and qrencode on PATH (brew install grpcurl zbar qrencode)
+# The script creates the AVDs if they don't exist. It uses the non-ATD API 34
+# image, because screenshots on ATD images are black.
 set -o errexit -o nounset -o pipefail
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
 PROTO_DIR="$SDK/emulator/lib"
+SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
 APK="${APK:-app/build/outputs/apk/debug/app-debug.apk}"
 PKG="uk.gov.onelogin.sharing.testapp"
 
+case "$(uname -m)" in
+  arm64 | aarch64) ABI="arm64-v8a" ;;
+  *) ABI="x86_64" ;;
+esac
+SYSTEM_IMAGE="system-images;android-34;default;$ABI"
+
 HOLDER_AVD="${HOLDER_AVD:-e2eHolder}"
 VERIFIER_AVD="${VERIFIER_AVD:-e2eVerifier}"
+
+# CI runners have no display, so render off-screen with the software GPU.
+VERIFIER_DISPLAY_FLAGS=()
+if [ -n "${CI:-}" ]; then
+  VERIFIER_DISPLAY_FLAGS=(-no-window -gpu swiftshader_indirect)
+fi
 HOLDER="emulator-5554"
 VERIFIER="emulator-5556"
 VERIFIER_GRPC_PORT=8556
@@ -98,9 +113,20 @@ collect_artifacts() {
   log "artifacts in $OUT"
 }
 
-command -v grpcurl > /dev/null || fail "grpcurl not installed"
-command -v zbarimg > /dev/null || fail "zbarimg not installed"
+ensure_avd() {
+  "$EMULATOR" -list-avds | grep -qx "$1" && return
+  log "creating AVD $1 ($SYSTEM_IMAGE)"
+  yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+  "$SDKMANAGER" "emulator" "platform-tools" "$SYSTEM_IMAGE" > /dev/null
+  echo no | "$AVDMANAGER" create avd -f -n "$1" -k "$SYSTEM_IMAGE" -d pixel_9 > /dev/null
+}
+
+for tool in grpcurl zbarimg qrencode; do
+  command -v "$tool" > /dev/null || fail "$tool not installed"
+done
 [ -f "$APK" ] || fail "APK not found at $APK"
+ensure_avd "$HOLDER_AVD"
+ensure_avd "$VERIFIER_AVD"
 
 # 1. Holder emulator: boot if needed, install, show the QR.
 if ! "$ADB" devices | grep -q "^$HOLDER"; then
@@ -126,17 +152,16 @@ ADVERTISED_UUID="$("$ADB" -s "$HOLDER" logcat -d | grep "BluetoothGattServer: ad
   tail -1 | sed 's/.*service: //' | tr -d '\r')"
 log "holder session started, advertising $ADVERTISED_UUID"
 
-# 2. Capture and decode the holder's QR.
+# 2. Capture and decode the holder's QR, then render it as a poster image.
+wait_for_text "$HOLDER" "Show the QR code to the person doing the check." 30 ||
+  fail "holder QR screen not shown"
 "$ADB" -s "$HOLDER" exec-out screencap -p > "$OUT/holder-qr-screen.png"
-read -r -a qb <<< "$(node_bounds "$HOLDER" content-desc "QR code to get the list of details you need to share")"
-[ "${#qb[@]}" -eq 4 ] || fail "QR element not found on holder"
-POSTER="$OUT/qr-$(date +%s).png"
-cp "$OUT/holder-qr-screen.png" "$POSTER"
-sips -c $((qb[3] - qb[1])) $((qb[2] - qb[0])) --cropOffset "${qb[1]}" "${qb[0]}" "$POSTER" > /dev/null
-QR="$(zbarimg -q --raw "$POSTER")" || fail "could not decode holder QR"
+QR="$(zbarimg -q --raw "$OUT/holder-qr-screen.png")" || fail "could not decode holder QR"
 QR_UUID="$(qr_uuid "$QR")"
 log "decoded QR, service UUID $QR_UUID"
 [ "$QR_UUID" = "$ADVERTISED_UUID" ] || fail "QR UUID does not match advertised UUID"
+POSTER="$OUT/qr-$(date +%s).png"
+qrencode -s 12 -m 4 -o "$POSTER" "$QR"
 
 # 3. Cold-boot the verifier with the QR as a poster and gRPC enabled.
 if "$ADB" devices | grep -q "^$VERIFIER"; then
@@ -145,7 +170,7 @@ if "$ADB" devices | grep -q "^$VERIFIER"; then
 fi
 log "booting verifier ($VERIFIER_AVD)"
 nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -no-audio \
-  -no-snapshot-load -no-boot-anim -camera-back virtualscene \
+  -no-snapshot-load -no-boot-anim -camera-back virtualscene ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
   -virtualscene-poster "wall=$POSTER" -virtualscene-poster "table=$POSTER" \
   > "$OUT/verifier-emulator.log" 2>&1 &
 wait_for_boot "$VERIFIER"
