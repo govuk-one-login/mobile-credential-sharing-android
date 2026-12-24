@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# Spike: run the holder -> verifier journey over real BLE (Netsim) on two
+# emulators, with no manual steps.
+#
+# - Emulator A (holder) shows the QR. The script screenshots and decodes it.
+# - Emulator B (verifier) is cold-booted with that QR as a virtual-scene
+#   poster, and its virtual camera is moved to the poster over gRPC.
+# - The verifier scans the QR and connects to the holder over BLE. The script
+#   approves consent on the holder and checks both result screens.
+#
+# Prerequisites (see the PR description for setup and caveats):
+# - debug APK built (./gradlew :app:assembleDebug)
+# - grpcurl, zbarimg and qrencode on PATH (brew install grpcurl zbar qrencode)
+# The script creates the AVDs if they don't exist. It uses the non-ATD API 34
+# image, because screenshots on ATD images are black.
+set -o errexit -o nounset -o pipefail
+
+SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+ADB="$SDK/platform-tools/adb"
+EMULATOR="$SDK/emulator/emulator"
+PROTO_DIR="$SDK/emulator/lib"
+SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+APK="${APK:-app/build/outputs/apk/debug/app-debug.apk}"
+PKG="uk.gov.onelogin.sharing.testapp"
+
+case "$(uname -m)" in
+  arm64 | aarch64) ABI="arm64-v8a" ;;
+  *) ABI="x86_64" ;;
+esac
+SYSTEM_IMAGE="system-images;android-34;default;$ABI"
+
+HOLDER_AVD="${HOLDER_AVD:-e2eHolder}"
+VERIFIER_AVD="${VERIFIER_AVD:-e2eVerifier}"
+
+# avdmanager follows XDG_CONFIG_HOME (set on GitHub's Ubuntu runners) but the
+# emulator only searches $HOME/.android/avd. Pin one location for both.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
+
+# CI runners have no display, so render off-screen with the software GPU.
+VERIFIER_DISPLAY_FLAGS=()
+if [ -n "${CI:-}" ]; then
+  VERIFIER_DISPLAY_FLAGS=(-no-window -gpu swiftshader_indirect)
+fi
+HOLDER="emulator-5554"
+VERIFIER="emulator-5556"
+VERIFIER_GRPC_PORT=8556
+
+# Camera pose that frames the wall poster in the default virtual scene.
+CAMERA_POSITION="0.60754967,0,1.3126472"
+CAMERA_ROTATION="173.85349,19.297125,172.23384"
+
+OUT="${OUT:-build/e2e}"
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+
+log() { echo "[$(date +%H:%M:%S)] $*"; }
+fail() { log "FAIL: $*"; collect_artifacts; exit 1; }
+
+ui_dump() { "$ADB" -s "$1" exec-out uiautomator dump /dev/tty 2>/dev/null; }
+
+# Prints "x1 y1 x2 y2" for the first node whose attribute matches exactly.
+node_bounds() {
+  local serial="$1" attr="$2" value="$3"
+  ui_dump "$serial" | tr '>' '\n' | grep -F "$attr=\"$value\"" | head -1 |
+    grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' '
+}
+
+tap_text() {
+  local serial="$1" text="$2" b
+  read -r -a b <<< "$(node_bounds "$serial" text "$text")"
+  [ "${#b[@]}" -eq 4 ] || return 1
+  "$ADB" -s "$serial" shell input tap $(((b[0] + b[2]) / 2)) $(((b[1] + b[3]) / 2))
+}
+
+wait_for_text() {
+  local serial="$1" text="$2" timeout="$3" start=$SECONDS
+  until ui_dump "$serial" | grep -qF "text=\"$text\""; do
+    [ $((SECONDS - start)) -lt "$timeout" ] || return 1
+    sleep 2
+  done
+}
+
+tap_when_visible() {
+  wait_for_text "$1" "$2" "$3" || fail "'$2' not shown on $1 within $3s"
+  tap_text "$1" "$2" || fail "could not tap '$2' on $1"
+}
+
+# Waits for the emulator to finish booting. Fails if it takes longer than
+# BOOT_TIMEOUT or the emulator process exits, showing the end of its log.
+wait_for_boot() {
+  local serial="$1" emulator_log="$2" start=$SECONDS
+  until [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+    if ! pgrep -f "emulator.*-port ${serial#emulator-}" > /dev/null; then
+      tail -20 "$emulator_log" || true
+      fail "$serial emulator exited during boot"
+    fi
+    if [ $((SECONDS - start)) -ge "$BOOT_TIMEOUT" ]; then
+      tail -20 "$emulator_log" || true
+      fail "$serial did not boot within ${BOOT_TIMEOUT}s"
+    fi
+    sleep 3
+  done
+}
+
+grpc() {
+  grpcurl -plaintext -max-time 5 -import-path "$PROTO_DIR" -proto emulator_controller.proto \
+    -d "$2" "127.0.0.1:$VERIFIER_GRPC_PORT" "android.emulation.control.EmulatorController/$1"
+}
+
+qr_uuid() {
+  python3 - "$1" <<'EOF'
+import base64, sys
+payload = sys.argv[1].removeprefix("mdoc:")
+data = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+i = data.find(bytes([0x0A, 0x50]))  # key 10 -> bstr(16): peripheral server UUID
+u = data[i + 2:i + 18].hex()
+print(f"{u[:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:]}")
+EOF
+}
+
+collect_artifacts() {
+  for s in "$HOLDER" "$VERIFIER"; do
+    # adb waits forever for a missing device, so only collect from online ones.
+    [ "$("$ADB" -s "$s" get-state 2>/dev/null)" = "device" ] || continue
+    "$ADB" -s "$s" exec-out screencap -p > "$OUT/$s-final.png" 2>/dev/null || true
+    "$ADB" -s "$s" logcat -d > "$OUT/$s-logcat.txt" 2>/dev/null || true
+  done
+  log "artifacts in $OUT"
+}
+
+ensure_avd() {
+  "$EMULATOR" -list-avds | grep -qx "$1" && return
+  log "creating AVD $1 ($SYSTEM_IMAGE)"
+  yes 2> /dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+  "$SDKMANAGER" "emulator" "platform-tools" "$SYSTEM_IMAGE" > /dev/null
+  echo no | "$AVDMANAGER" create avd -f -n "$1" -k "$SYSTEM_IMAGE" -d pixel_9 > /dev/null
+}
+
+for tool in grpcurl zbarimg qrencode; do
+  command -v "$tool" > /dev/null || fail "$tool not installed"
+done
+[ -f "$APK" ] || fail "APK not found at $APK"
+ensure_avd "$HOLDER_AVD"
+ensure_avd "$VERIFIER_AVD"
+
+# 1. Holder emulator: boot if needed, install, show the QR.
+if ! "$ADB" devices | grep -q "^$HOLDER"; then
+  log "booting holder ($HOLDER_AVD)"
+  nohup "$EMULATOR" -avd "$HOLDER_AVD" -port 5554 -no-window -no-audio -no-snapshot \
+    -no-boot-anim > "$OUT/holder-emulator.log" 2>&1 &
+fi
+wait_for_boot "$HOLDER" "$OUT/holder-emulator.log"
+"$ADB" -s "$HOLDER" install -r -g "$APK" > /dev/null
+"$ADB" -s "$HOLDER" shell am force-stop "$PKG"
+"$ADB" -s "$HOLDER" logcat -c
+"$ADB" -s "$HOLDER" shell am start -W -n "$PKG/.MainActivity" > /dev/null
+tap_when_visible "$HOLDER" "Holder" 30
+tap_when_visible "$HOLDER" "Jane Doe" 30
+
+start=$SECONDS
+until "$ADB" -s "$HOLDER" logcat -d | grep -q "BluetoothGattServer: addService"; do
+  [ $((SECONDS - start)) -lt 30 ] || fail "holder GATT service not started"
+  sleep 1
+done
+sleep 2
+ADVERTISED_UUID="$("$ADB" -s "$HOLDER" logcat -d | grep "BluetoothGattServer: addService" |
+  tail -1 | sed 's/.*service: //' | tr -d '\r')"
+log "holder session started, advertising $ADVERTISED_UUID"
+
+# 2. Capture and decode the holder's QR, then render it as a poster image.
+wait_for_text "$HOLDER" "Show the QR code to the person doing the check." 30 ||
+  fail "holder QR screen not shown"
+"$ADB" -s "$HOLDER" exec-out screencap -p > "$OUT/holder-qr-screen.png"
+QR="$(zbarimg -q --raw "$OUT/holder-qr-screen.png")" || fail "could not decode holder QR"
+QR_UUID="$(qr_uuid "$QR")"
+log "decoded QR, service UUID $QR_UUID"
+[ "$QR_UUID" = "$ADVERTISED_UUID" ] || fail "QR UUID does not match advertised UUID"
+POSTER="$OUT/qr-$(date +%s).png"
+qrencode -s 12 -m 4 -o "$POSTER" "$QR"
+
+# 3. Cold-boot the verifier with the QR as a poster and gRPC enabled.
+if "$ADB" devices | grep -q "^$VERIFIER"; then
+  "$ADB" -s "$VERIFIER" emu kill > /dev/null 2>&1 || true
+  while "$ADB" devices | grep -q "^$VERIFIER"; do sleep 1; done
+fi
+log "booting verifier ($VERIFIER_AVD)"
+nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -no-audio \
+  -no-snapshot-load -no-boot-anim -camera-back virtualscene ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
+  -virtualscene-poster "wall=$POSTER" -virtualscene-poster "table=$POSTER" \
+  > "$OUT/verifier-emulator.log" 2>&1 &
+wait_for_boot "$VERIFIER" "$OUT/verifier-emulator.log"
+"$ADB" -s "$VERIFIER" install -r -g "$APK" > /dev/null
+"$ADB" -s "$VERIFIER" logcat -c
+
+# 4. Point the virtual camera at the poster.
+grpc setPhysicalModel "{\"target\":\"POSITION\",\"value\":{\"data\":[$CAMERA_POSITION]}}" > /dev/null
+grpc setPhysicalModel "{\"target\":\"ROTATION\",\"value\":{\"data\":[$CAMERA_ROTATION]}}" > /dev/null
+log "camera pose set"
+
+# 5. Verifier scans the QR and connects over BLE.
+"$ADB" -s "$VERIFIER" shell am start -W -n "$PKG/.MainActivity" > /dev/null
+tap_when_visible "$VERIFIER" "Verifier" 30
+tap_when_visible "$VERIFIER" "Verify Credential" 30
+
+start=$SECONDS
+until "$ADB" -s "$VERIFIER" logcat -d | grep -q "Creating ScanFilter for UUID: $QR_UUID"; do
+  [ $((SECONDS - start)) -lt 60 ] || fail "verifier did not scan the QR"
+  sleep 1
+done
+log "verifier scanned QR"
+
+# 6. Holder consents.
+tap_when_visible "$HOLDER" "Agree and share 2 details" 90
+log "holder consented"
+
+# 7. Check both outcomes.
+wait_for_text "$VERIFIER" "You have successfully verified your documents" 60 ||
+  fail "verifier did not show success"
+wait_for_text "$HOLDER" "Details shared" 30 || fail "holder did not show success"
+
+grep_log() { "$ADB" -s "$1" logcat -d | grep -E "$2" | tail -1 | sed 's/.*: //' | tr -d '\r'; }
+log "MTU: $(grep_log "$VERIFIER" 'MTU negotiated')"
+log "response: $(grep_log "$HOLDER" 'sendMessage: [0-9]+ bytes')"
+collect_artifacts
+log "PASS: journey completed over BLE"
