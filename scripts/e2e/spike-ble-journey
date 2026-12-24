@@ -33,6 +33,12 @@ SYSTEM_IMAGE="system-images;android-34;default;$ABI"
 HOLDER_AVD="${HOLDER_AVD:-e2eHolder}"
 VERIFIER_AVD="${VERIFIER_AVD:-e2eVerifier}"
 
+# avdmanager follows XDG_CONFIG_HOME (set on GitHub's Ubuntu runners) but the
+# emulator only searches $HOME/.android/avd. Pin one location for both.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
+
 # CI runners have no display, so render off-screen with the software GPU.
 VERIFIER_DISPLAY_FLAGS=()
 if [ -n "${CI:-}" ]; then
@@ -82,10 +88,20 @@ tap_when_visible() {
   tap_text "$1" "$2" || fail "could not tap '$2' on $1"
 }
 
+# Waits for the emulator to finish booting. Fails if it takes longer than
+# BOOT_TIMEOUT or the emulator process exits, showing the end of its log.
 wait_for_boot() {
-  "$ADB" -s "$1" wait-for-device
-  until [ "$("$ADB" -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
-    sleep 2
+  local serial="$1" emulator_log="$2" start=$SECONDS
+  until [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+    if ! pgrep -f "emulator.*-port ${serial#emulator-}" > /dev/null; then
+      tail -20 "$emulator_log" || true
+      fail "$serial emulator exited during boot"
+    fi
+    if [ $((SECONDS - start)) -ge "$BOOT_TIMEOUT" ]; then
+      tail -20 "$emulator_log" || true
+      fail "$serial did not boot within ${BOOT_TIMEOUT}s"
+    fi
+    sleep 3
   done
 }
 
@@ -107,6 +123,8 @@ EOF
 
 collect_artifacts() {
   for s in "$HOLDER" "$VERIFIER"; do
+    # adb waits forever for a missing device, so only collect from online ones.
+    [ "$("$ADB" -s "$s" get-state 2>/dev/null)" = "device" ] || continue
     "$ADB" -s "$s" exec-out screencap -p > "$OUT/$s-final.png" 2>/dev/null || true
     "$ADB" -s "$s" logcat -d > "$OUT/$s-logcat.txt" 2>/dev/null || true
   done
@@ -116,7 +134,7 @@ collect_artifacts() {
 ensure_avd() {
   "$EMULATOR" -list-avds | grep -qx "$1" && return
   log "creating AVD $1 ($SYSTEM_IMAGE)"
-  yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+  yes 2> /dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
   "$SDKMANAGER" "emulator" "platform-tools" "$SYSTEM_IMAGE" > /dev/null
   echo no | "$AVDMANAGER" create avd -f -n "$1" -k "$SYSTEM_IMAGE" -d pixel_9 > /dev/null
 }
@@ -134,7 +152,7 @@ if ! "$ADB" devices | grep -q "^$HOLDER"; then
   nohup "$EMULATOR" -avd "$HOLDER_AVD" -port 5554 -no-window -no-audio -no-snapshot \
     -no-boot-anim > "$OUT/holder-emulator.log" 2>&1 &
 fi
-wait_for_boot "$HOLDER"
+wait_for_boot "$HOLDER" "$OUT/holder-emulator.log"
 "$ADB" -s "$HOLDER" install -r -g "$APK" > /dev/null
 "$ADB" -s "$HOLDER" shell am force-stop "$PKG"
 "$ADB" -s "$HOLDER" logcat -c
@@ -173,7 +191,7 @@ nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -n
   -no-snapshot-load -no-boot-anim -camera-back virtualscene ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
   -virtualscene-poster "wall=$POSTER" -virtualscene-poster "table=$POSTER" \
   > "$OUT/verifier-emulator.log" 2>&1 &
-wait_for_boot "$VERIFIER"
+wait_for_boot "$VERIFIER" "$OUT/verifier-emulator.log"
 "$ADB" -s "$VERIFIER" install -r -g "$APK" > /dev/null
 "$ADB" -s "$VERIFIER" logcat -c
 
