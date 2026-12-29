@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Spike: run the holder -> verifier journey over real BLE (Netsim) on two
-# emulators, with no manual steps.
+# End-to-end test: the holder -> verifier journey over real BLE (Netsim)
+# between two emulators.
 #
 # - Emulator A (holder) shows the QR. The script screenshots and decodes it.
 # - Emulator B (verifier) is cold-booted with that QR as a virtual-scene
@@ -8,11 +8,10 @@
 # - The verifier scans the QR and connects to the holder over BLE. The script
 #   approves consent on the holder and checks both result screens.
 #
-# Prerequisites (see the PR description for setup and caveats):
-# - debug APK built (./gradlew :app:assembleDebug)
-# - grpcurl, zbarimg and qrencode on PATH (brew install grpcurl zbar qrencode)
-# The script creates the AVDs if they don't exist. It uses the non-ATD API 34
-# image, because screenshots on ATD images are black.
+# Usage: ./scripts/test/e2e/debug [extra Gradle args for assembleDebug]
+# Requires grpcurl, zbarimg and qrencode (brew install grpcurl zbar qrencode).
+# Creates the AVDs if they don't exist, on the non-ATD API 34 image, because
+# screenshots on ATD images are black. Set SKIP_BUILD=1 to reuse an existing APK.
 set -o errexit -o nounset -o pipefail
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -142,6 +141,10 @@ ensure_avd() {
 for tool in grpcurl zbarimg qrencode; do
   command -v "$tool" > /dev/null || fail "$tool not installed"
 done
+if [ -z "${SKIP_BUILD:-}" ]; then
+  log "building debug APK"
+  ./gradlew :app:assembleDebug "$@"
+fi
 [ -f "$APK" ] || fail "APK not found at $APK"
 ensure_avd "$HOLDER_AVD"
 ensure_avd "$VERIFIER_AVD"
