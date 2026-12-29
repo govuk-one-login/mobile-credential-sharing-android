@@ -1,0 +1,9 @@
+appId: uk.gov.onelogin.sharing.testapp
+---
+# Verifier side of the journey. The camera is already pointed at the QR code.
+- launchApp
+- tapOn: Verifier
+- tapOn: Verify Credential
+- extendedWaitUntil:
+    visible: You have successfully verified your documents
+    timeout: 120000

@@ -184,7 +184,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Install E2E tools
-        run: brew install grpcurl zbar qrencode
+        run: |
+          brew install grpcurl zbar qrencode
+          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.14.0 bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Run E2E tests
         run: ./scripts/test/e2e/debug

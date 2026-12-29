@@ -1,0 +1,20 @@
+appId: uk.gov.onelogin.sharing.testapp
+---
+# Holder side of the journey. Runs while the host starts the verifier.
+- launchApp:
+    clearState: true
+- tapOn: Holder
+- tapOn: Jane Doe
+- extendedWaitUntil:
+    visible: QR code to get the list of details you need to share
+    timeout: 30000
+# The host decodes this screenshot to get the QR code, then starts the verifier.
+- takeScreenshot: holder-qr
+# Wait while the verifier scans the QR code and connects over Bluetooth.
+- extendedWaitUntil:
+    visible: Agree and share 2 details
+    timeout: 180000
+- tapOn: Agree and share 2 details
+- extendedWaitUntil:
+    visible: Details shared
+    timeout: 30000
