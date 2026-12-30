@@ -1,141 +1,18 @@
 #!/usr/bin/env bash
-# End-to-end test: the holder -> verifier journey over real Bluetooth between
-# two emulators.
+# End-to-end test: the holder -> verifier journey over real Bluetooth between two emulators.
 #
-# - The holder emulator runs a Maestro flow that opens the QR code screen, waits
-#   for the verifier to connect, agrees to share, and checks the result.
-# - The host decodes the QR code from the holder's screenshot, then starts the
-#   verifier emulator with that QR code as a poster in its virtual camera scene.
-# - The verifier emulator runs a Maestro flow that scans the QR code and waits
-#   for the verified result.
+# The test is `HolderSharesCredentialTest` in the `e2e-tests` module. Gradle builds the app first.
+# Maestro flows (scripts/test/e2e/maestro) drive each emulator's screens, and
+# `scripts/test/e2e/emulators` starts the emulators.
 #
-# Usage: ./scripts/test/e2e/debug [extra Gradle args for assembleDebug]
-# Requires grpcurl, zbarimg, qrencode and maestro (see the Brewfile).
-# Creates the emulators if they don't exist, on the standard API 34 image,
-# because screenshots on the testing image are black.
-# Set SKIP_BUILD=1 to reuse an existing APK.
-set -o errexit -o nounset -o pipefail
+# Usage: ./scripts/test/e2e/debug [extra Gradle args]
+# Requires grpcurl and maestro (see the Brewfile).
+# Creates the emulators if they don't exist, on the standard API 34 image, because screenshots on
+# the testing image are black. Results are in build/e2e and e2e-tests/build/reports/tests/e2e.
+
+# Exit immediately if a simple command exits with a non-zero status
+# see also: the 'set' command within the 'Shell Builtin Commands' section of `man bash`
+set -o errexit
 
 source "$(git rev-parse --show-toplevel)/scripts/env"
-cd "${GIT_ROOT}"
-# shellcheck source=scripts/test/e2e/lib.sh
-source "${GIT_ROOT}/scripts/test/e2e/lib.sh"
-
-HOLDER_FLOW_PID=""
-trap '[ -z "$HOLDER_FLOW_PID" ] || kill "$HOLDER_FLOW_PID" 2> /dev/null || true' EXIT
-
-check_tools() {
-  local tool
-  for tool in grpcurl zbarimg qrencode maestro; do
-    command -v "$tool" > /dev/null || fail "$tool not installed"
-  done
-}
-
-build_app() {
-  if [ -z "${SKIP_BUILD:-}" ]; then
-    log "building debug APK"
-    ./gradlew :app:assembleDebug "$@"
-  fi
-  [ -f "$APK" ] || fail "APK not found at $APK"
-}
-
-# Boots the holder emulator if it isn't running, and installs the app.
-prepare_holder() {
-  ensure_avd "$HOLDER_AVD"
-  if ! "$ADB" devices | grep -q "^$HOLDER"; then
-    log "booting holder ($HOLDER_AVD)"
-    nohup "$EMULATOR" -avd "$HOLDER_AVD" -port 5554 -no-window -no-audio -no-snapshot \
-      -no-boot-anim > "$OUT/holder-emulator.log" 2>&1 &
-  fi
-  wait_for_boot "$HOLDER" "$OUT/holder-emulator.log"
-  "$ADB" -s "$HOLDER" install -r -g "$APK" > /dev/null
-  "$ADB" -s "$HOLDER" logcat -c
-}
-
-# Starts the holder flow in the background. It waits for the verifier.
-start_holder_flow() {
-  log "starting holder flow"
-  maestro --device "$HOLDER" test --test-output-dir "$OUT/maestro-holder" \
-    "$FLOWS/holder.yaml" > "$OUT/maestro-holder.log" 2>&1 &
-  HOLDER_FLOW_PID=$!
-}
-
-# Waits for the holder flow to screenshot its QR code, then decodes it.
-# Sets QR and QR_UUID.
-read_holder_qr() {
-  local screenshot="" start=$SECONDS
-  until [ -n "$screenshot" ]; do
-    kill -0 "$HOLDER_FLOW_PID" 2> /dev/null || fail "holder flow stopped before showing the QR code"
-    [ $((SECONDS - start)) -lt 90 ] || fail "holder QR code not shown within 90s"
-    screenshot="$(find "$OUT/maestro-holder" -name holder-qr.png 2> /dev/null | head -1 || true)"
-    [ -n "$screenshot" ] || sleep 1
-  done
-  sleep 1
-  QR="$(zbarimg -q --raw "$screenshot")" || fail "could not decode the holder QR code"
-  QR_UUID="$(qr_uuid "$QR")"
-  log "decoded QR code, service UUID $QR_UUID"
-
-  local advertised
-  advertised="$("$ADB" -s "$HOLDER" logcat -d | grep "BluetoothGattServer: addService" |
-    tail -1 | sed 's/.*service: //' | tr -d '\r')"
-  [ "$QR_UUID" = "$advertised" ] || fail "QR code UUID $QR_UUID is not the advertised UUID $advertised"
-}
-
-# Starts the verifier emulator with the QR code as a poster in its camera scene.
-start_verifier_with_poster() {
-  local poster="$OUT/qr-poster.png"
-  qrencode -s 12 -m 4 -o "$poster" "$QR"
-
-  ensure_avd "$VERIFIER_AVD"
-  if "$ADB" devices | grep -q "^$VERIFIER"; then
-    "$ADB" -s "$VERIFIER" emu kill > /dev/null 2>&1 || true
-    while "$ADB" devices | grep -q "^$VERIFIER"; do sleep 1; done
-  fi
-  log "booting verifier ($VERIFIER_AVD)"
-  nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -no-audio \
-    -no-snapshot-load -no-boot-anim -camera-back virtualscene \
-    ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
-    -virtualscene-poster "wall=$poster" -virtualscene-poster "table=$poster" \
-    > "$OUT/verifier-emulator.log" 2>&1 &
-  wait_for_boot "$VERIFIER" "$OUT/verifier-emulator.log"
-  "$ADB" -s "$VERIFIER" install -r -g "$APK" > /dev/null
-  "$ADB" -s "$VERIFIER" logcat -c
-}
-
-aim_verifier_camera() {
-  grpc setPhysicalModel "{\"target\":\"POSITION\",\"value\":{\"data\":[$CAMERA_POSITION]}}" > /dev/null
-  grpc setPhysicalModel "{\"target\":\"ROTATION\",\"value\":{\"data\":[$CAMERA_ROTATION]}}" > /dev/null
-  log "camera pointed at the QR code"
-}
-
-# The verifier scans the QR code and connects to the holder over Bluetooth.
-# The holder flow then agrees to share while this flow waits for the result.
-run_verifier_flow() {
-  log "starting verifier flow"
-  maestro --device "$VERIFIER" test --test-output-dir "$OUT/maestro-verifier" \
-    "$FLOWS/verifier.yaml" > "$OUT/maestro-verifier.log" 2>&1 ||
-    fail "verifier flow failed, see $OUT/maestro-verifier.log"
-}
-
-wait_for_holder_flow() {
-  wait "$HOLDER_FLOW_PID" || fail "holder flow failed, see $OUT/maestro-holder.log"
-  HOLDER_FLOW_PID=""
-}
-
-report_result() {
-  log "MTU: $(last_log_line "$VERIFIER" 'MTU negotiated')"
-  log "response: $(last_log_line "$HOLDER" 'sendMessage: [0-9]+ bytes')"
-  collect_artifacts
-  log "PASS: journey completed over Bluetooth"
-}
-
-check_tools
-build_app "$@"
-prepare_holder
-start_holder_flow
-read_holder_qr
-start_verifier_with_poster
-aim_verifier_camera
-run_verifier_flow
-wait_for_holder_flow
-report_result
+"${GIT_ROOT}"/gradlew :e2e-tests:e2e "${@}"

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Emulator commands for the end-to-end test in `e2e-tests`.
+#
+# Usage: scripts/test/e2e/emulators <command> [argument]
+#
+#   check-tools           Fail unless grpcurl and maestro are installed.
+#   start-holder          Boot the holder emulator if needed and install the app.
+#   start-verifier POSTER Boot the verifier emulator with the PNG as a poster in its camera scene.
+#   aim-camera            Point the verifier's virtual camera at the poster.
+#   report                Print the Bluetooth details from both devices' logs.
+#   collect-artifacts     Save screenshots and logs from both emulators.
+#
+# Creates the emulators if they don't exist, on the standard API 34 image, because screenshots on
+# the testing image are black.
+set -o errexit -o nounset -o pipefail
+
+source "$(git rev-parse --show-toplevel)/scripts/env"
+cd "${GIT_ROOT}"
+# shellcheck source=scripts/test/e2e/lib.sh
+source "${GIT_ROOT}/scripts/test/e2e/lib.sh"
+
+check_tools() {
+  local tool
+  for tool in grpcurl maestro; do
+    command -v "$tool" > /dev/null || fail "$tool not installed"
+  done
+}
+
+start_holder() {
+  [ -f "$APK" ] || fail "APK not found at $APK"
+  ensure_avd "$HOLDER_AVD"
+  if ! "$ADB" devices | grep -q "^$HOLDER"; then
+    log "booting holder ($HOLDER_AVD)"
+    nohup "$EMULATOR" -avd "$HOLDER_AVD" -port 5554 -no-window -no-audio -no-snapshot \
+      -no-boot-anim > "$OUT/holder-emulator.log" 2>&1 &
+  fi
+  wait_for_boot "$HOLDER" "$OUT/holder-emulator.log"
+  "$ADB" -s "$HOLDER" install -r -g "$APK" > /dev/null
+  "$ADB" -s "$HOLDER" logcat -c
+}
+
+# The poster is set when the emulator starts, so the verifier always starts fresh.
+start_verifier() {
+  local poster="$1"
+  [ -f "$poster" ] || fail "poster not found at $poster"
+  ensure_avd "$VERIFIER_AVD"
+  if "$ADB" devices | grep -q "^$VERIFIER"; then
+    "$ADB" -s "$VERIFIER" emu kill > /dev/null 2>&1 || true
+    while "$ADB" devices | grep -q "^$VERIFIER"; do sleep 1; done
+  fi
+  log "booting verifier ($VERIFIER_AVD)"
+  nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -no-audio \
+    -no-snapshot-load -no-boot-anim -camera-back virtualscene \
+    ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
+    -virtualscene-poster "wall=$poster" -virtualscene-poster "table=$poster" \
+    > "$OUT/verifier-emulator.log" 2>&1 &
+  wait_for_boot "$VERIFIER" "$OUT/verifier-emulator.log"
+  "$ADB" -s "$VERIFIER" install -r -g "$APK" > /dev/null
+  "$ADB" -s "$VERIFIER" logcat -c
+}
+
+aim_camera() {
+  grpc setPhysicalModel "{\"target\":\"POSITION\",\"value\":{\"data\":[$CAMERA_POSITION]}}" > /dev/null
+  grpc setPhysicalModel "{\"target\":\"ROTATION\",\"value\":{\"data\":[$CAMERA_ROTATION]}}" > /dev/null
+  log "camera pointed at the QR code"
+}
+
+report() {
+  log "MTU: $(last_log_line "$VERIFIER" 'MTU negotiated')"
+  log "response: $(last_log_line "$HOLDER" 'sendMessage: [0-9]+ bytes')"
+}
+
+case "${1:-}" in
+  check-tools) check_tools ;;
+  start-holder) start_holder ;;
+  start-verifier) start_verifier "${2:?usage: emulators start-verifier POSTER}" ;;
+  aim-camera) aim_camera ;;
+  report) report ;;
+  collect-artifacts) collect_artifacts ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac

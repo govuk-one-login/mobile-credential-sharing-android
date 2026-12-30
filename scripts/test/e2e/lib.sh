@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2034  # The variables below are used by `debug`.
-# Helpers for the end-to-end test in `scripts/test/e2e/debug`: configuration,
+# shellcheck disable=SC2034  # The variables below are used by `emulators`.
+# Helpers for the end-to-end test commands in `scripts/test/e2e/emulators`: configuration,
 # logging, emulator control, QR code handling and artifact collection.
 # This file is sourced, so it must not run anything itself.
 
@@ -98,18 +98,6 @@ wait_for_boot() {
 grpc() {
   grpcurl -plaintext -max-time 5 -import-path "$PROTO_DIR" -proto emulator_controller.proto \
     -d "$2" "127.0.0.1:$VERIFIER_GRPC_PORT" "android.emulation.control.EmulatorController/$1"
-}
-
-# Prints the Bluetooth service UUID inside an mdoc QR code payload.
-qr_uuid() {
-  python3 - "$1" <<'EOF'
-import base64, sys
-payload = sys.argv[1].removeprefix("mdoc:")
-data = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
-i = data.find(bytes([0x0A, 0x50]))  # key 10 -> bstr(16): peripheral server UUID
-u = data[i + 2:i + 18].hex()
-print(f"{u[:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:]}")
-EOF
 }
 
 # Prints the last logcat line from a device matching a pattern, minus its prefix.
