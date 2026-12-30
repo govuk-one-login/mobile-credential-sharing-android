@@ -8,8 +8,6 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.HOLDER_DEVICE
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.VERIFIER_DEVICE
 
 /**
  * The holder shows a QR code, the verifier scans it with its camera and connects over Bluetooth,
@@ -34,7 +32,6 @@ class HolderSharesCredentialTest {
 
     @Test
     fun `holder shares a credential with the verifier over Bluetooth`() {
-        Emulators.checkTools()
         Emulators.startHolder()
 
         val holder = Maestro.start(flow = "holder", device = HOLDER_DEVICE)
@@ -42,12 +39,9 @@ class HolderSharesCredentialTest {
 
         val holderQrScreenshot = awaitHolderQrScreenshot(holder)
         Emulators.startVerifierWithPoster(holderQrScreenshot)
-        Emulators.aimVerifierCamera()
 
         Maestro.start(flow = "verifier", device = VERIFIER_DEVICE).awaitSuccess(FLOW_TIMEOUT)
         holder.awaitSuccess(FLOW_TIMEOUT)
-
-        Emulators.report()
     }
 
     /** Waits for the holder flow to screenshot its QR code. */

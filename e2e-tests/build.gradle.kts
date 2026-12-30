@@ -12,19 +12,11 @@ testing {
         register<JvmTestSuite>("e2e") {
             useJUnit(libs.versions.junit)
 
-            dependencies {
-                implementation(libs.kotlin.test)
-            }
-
             targets.configureEach {
                 testTask.configure {
                     dependsOn(":app:assembleDebug")
 
                     systemProperty("e2e.rootDir", rootProject.projectDir.absolutePath)
-                    systemProperty(
-                        "e2e.outputDir",
-                        rootProject.layout.buildDirectory.dir("e2e").get().asFile.absolutePath
-                    )
 
                     // Always run: the result depends on emulators, not on Gradle's inputs.
                     outputs.upToDateWhen { false }

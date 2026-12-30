@@ -1,57 +1,38 @@
 package uk.gov.onelogin.sharing.e2e
 
 import java.io.File
-import java.util.UUID
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.HOLDER_DEVICE
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.flowsDir
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.outputDir
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.scriptsDir
 
-/** The two emulators. The grouped steps for starting them are in `scripts/test/e2e/emulators`. */
+internal const val HOLDER_DEVICE = "emulator-5554"
+internal const val VERIFIER_DEVICE = "emulator-5556"
+
+/** Folders the end-to-end test reads from and writes to. */
+internal object Paths {
+    /** The repository root. The Gradle build passes it in as a system property. */
+    val rootDir: File = File(requireNotNull(System.getProperty("e2e.rootDir")))
+
+    /** Where logs, screenshots and Maestro results are written. The CI job uploads this folder. */
+    val outputDir: File = File(rootDir, "build/e2e").apply { mkdirs() }
+
+    val scriptsDir: File = File(rootDir, "scripts/test/e2e")
+}
+
+/** The two emulators. The commands for starting them are in `scripts/test/e2e/emulators`. */
 internal object Emulators {
-    private val script = File(scriptsDir, "emulators").path
+    private val script = File(Paths.scriptsDir, "emulators").path
 
     // Booting a fresh emulator can take several minutes on a CI runner.
-    private val bootTimeout = 15.minutes
+    private val bootTimeout: Duration = 15.minutes
+    private val quickTimeout: Duration = 2.minutes
 
-    fun checkTools() {
-        runCommand(script, "check-tools")
-    }
+    fun startHolder() = runCommand(script, "start-holder", timeout = bootTimeout)
 
-    fun startHolder() {
-        runCommand(script, "start-holder", timeout = bootTimeout)
-    }
-
-    fun startVerifierWithPoster(poster: File) {
+    /** Starts the verifier with [poster] in its camera view, and points the camera at it. */
+    fun startVerifierWithPoster(poster: File) =
         runCommand(script, "start-verifier", poster.path, timeout = bootTimeout)
-    }
 
-    fun aimVerifierCamera() {
-        runCommand(script, "aim-camera")
-    }
-
-    fun report() {
-        runCommand(script, "report")
-    }
-
-    fun collectArtifacts() {
-        runCommand(script, "collect-artifacts")
-    }
-
-    /** The Bluetooth service UUID the holder is advertising, from its log. */
-    fun holderAdvertisedUuid(): UUID {
-        val log = runCommand(
-            E2eEnvironment.adb,
-            "-s",
-            HOLDER_DEVICE,
-            "logcat",
-            "-d",
-            echo = false
-        )
-        val line = log.lines().last { "BluetoothGattServer: addService" in it }
-        return UUID.fromString(line.substringAfter("service: ").trim())
-    }
+    fun collectArtifacts() = runCommand(script, "collect-artifacts", timeout = quickTimeout)
 }
 
 /** Runs the Maestro flows that drive each emulator's screens. */
@@ -66,25 +47,23 @@ internal object Maestro {
      * cleared first so results from an earlier run can't be mistaken for this one.
      */
     fun start(flow: String, device: String): BackgroundProcess {
-        File(outputDir, "maestro-$flow").deleteRecursively()
-        return process(flow, device)
+        val results = File(Paths.outputDir, "maestro-$flow").apply { deleteRecursively() }
+        return BackgroundProcess(
+            "Maestro flow '$flow'",
+            File(Paths.outputDir, "maestro-$flow.log"),
+            "maestro",
+            "--device",
+            device,
+            "test",
+            "--test-output-dir",
+            results.path,
+            File(Paths.scriptsDir, "maestro/$flow.yaml").path,
+            environment = environment
+        )
     }
 
-    private fun process(flow: String, device: String) = BackgroundProcess(
-        "Maestro flow '$flow'",
-        File(outputDir, "maestro-$flow.log"),
-        "maestro",
-        "--device",
-        device,
-        "test",
-        "--test-output-dir",
-        File(outputDir, "maestro-$flow").path,
-        File(flowsDir, "$flow.yaml").path,
-        environment = environment
-    )
-
     /** Where the holder flow saves its screenshot of the QR code. */
-    fun holderQrScreenshot(): File? = File(outputDir, "maestro-holder")
+    fun holderQrScreenshot(): File? = File(Paths.outputDir, "maestro-holder")
         .walkTopDown()
         .firstOrNull { it.name == "holder-qr.png" }
 }
