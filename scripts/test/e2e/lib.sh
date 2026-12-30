@@ -77,12 +77,18 @@ ensure_avd() {
   echo no | "$AVDMANAGER" create avd -f -n "$1" -k "$SYSTEM_IMAGE" -d pixel_9 > /dev/null
 }
 
-# Waits for the emulator to finish booting. Fails if it takes longer than
-# BOOT_TIMEOUT or the emulator process exits, showing the end of its log.
+# Waits for the emulator to finish booting. Fails if it takes longer than BOOT_TIMEOUT, or if the
+# emulator process is missing for several checks in a row (it may not have started yet on the
+# first check), showing the end of its log.
 wait_for_boot() {
-  local serial="$1" emulator_log="$2" start=$SECONDS
+  local serial="$1" emulator_log="$2" start=$SECONDS missing=0
   until [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
-    if ! pgrep -f "emulator.*-port ${serial#emulator-}" > /dev/null; then
+    if pgrep -f "emulator.*-port ${serial#emulator-}" > /dev/null; then
+      missing=0
+    else
+      missing=$((missing + 1))
+    fi
+    if [ "$missing" -ge 5 ]; then
       tail -20 "$emulator_log" || true
       fail "$serial emulator exited during boot"
     fi
