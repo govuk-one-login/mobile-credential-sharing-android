@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034  # The variables below are used by `emulators`.
 # Helpers for the end-to-end test commands in `scripts/test/e2e/emulators`: configuration,
-# logging, emulator control, QR code handling and artifact collection.
+# logging, emulator control and artifact collection.
 # This file is sourced, so it must not run anything itself.
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -38,9 +38,9 @@ if [ -n "${CI:-}" ]; then
   VERIFIER_DISPLAY_FLAGS=(-no-window -gpu swiftshader_indirect)
 fi
 
-# Camera pose that frames the wall poster in the default virtual scene.
-CAMERA_POSITION="0.60754967,0,1.3126472"
-CAMERA_ROTATION="173.85349,19.297125,172.23384"
+# Camera pose close enough to the wall poster (the holder's whole screen) to read its QR code.
+CAMERA_POSITION="-1.9253217,0.52902037,3.438288"
+CAMERA_ROTATION="-177.35922,-33.5717,171.65665"
 
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true

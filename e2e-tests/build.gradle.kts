@@ -13,9 +13,7 @@ testing {
             useJUnit(libs.versions.junit)
 
             dependencies {
-                implementation(projects.exchangeFormat)
                 implementation(libs.kotlin.test)
-                implementation(libs.zxing.core)
             }
 
             targets.configureEach {

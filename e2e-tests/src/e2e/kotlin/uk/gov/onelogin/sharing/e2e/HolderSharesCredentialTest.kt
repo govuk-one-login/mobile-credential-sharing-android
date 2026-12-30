@@ -1,7 +1,6 @@
 package uk.gov.onelogin.sharing.e2e
 
 import java.io.File
-import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -11,7 +10,6 @@ import org.junit.Test
 import org.junit.rules.Timeout
 import uk.gov.onelogin.sharing.e2e.E2eEnvironment.HOLDER_DEVICE
 import uk.gov.onelogin.sharing.e2e.E2eEnvironment.VERIFIER_DEVICE
-import uk.gov.onelogin.sharing.e2e.E2eEnvironment.outputDir
 
 /**
  * The holder shows a QR code, the verifier scans it with its camera and connects over Bluetooth,
@@ -19,7 +17,8 @@ import uk.gov.onelogin.sharing.e2e.E2eEnvironment.outputDir
  * emulators with real Bluetooth between them.
  *
  * The holder flow keeps running while the verifier is set up. It waits on screen text until the
- * verifier has connected.
+ * verifier has connected. The verifier's camera looks at the holder's own screenshot, so the
+ * verifier scans exactly what the holder displayed.
  */
 class HolderSharesCredentialTest {
     @get:Rule
@@ -41,16 +40,8 @@ class HolderSharesCredentialTest {
         val holder = Maestro.start(flow = "holder", device = HOLDER_DEVICE)
         holderFlow = holder
 
-        val qrCode = readHolderQrCode(holder)
-        assertEquals(
-            Emulators.holderAdvertisedUuid(),
-            QrCodes.serviceUuid(qrCode),
-            "The QR code isn't for the session the holder is advertising"
-        )
-
-        val poster = File(outputDir, "qr-poster.png")
-        QrCodes.render(qrCode, poster)
-        Emulators.startVerifierWithPoster(poster)
+        val holderQrScreenshot = awaitHolderQrScreenshot(holder)
+        Emulators.startVerifierWithPoster(holderQrScreenshot)
         Emulators.aimVerifierCamera()
 
         Maestro.start(flow = "verifier", device = VERIFIER_DEVICE).awaitSuccess(FLOW_TIMEOUT)
@@ -59,13 +50,13 @@ class HolderSharesCredentialTest {
         Emulators.report()
     }
 
-    /** Waits for the holder flow to screenshot its QR code, then reads it. */
-    private fun readHolderQrCode(holder: BackgroundProcess): String {
+    /** Waits for the holder flow to screenshot its QR code. */
+    private fun awaitHolderQrScreenshot(holder: BackgroundProcess): File {
         val deadline = System.nanoTime() + QR_TIMEOUT.inWholeNanoseconds
         while (System.nanoTime() < deadline) {
             Maestro.holderQrScreenshot()?.let {
                 Thread.sleep(SCREENSHOT_SETTLE.inWholeMilliseconds)
-                return QrCodes.decode(it)
+                return it
             }
             check(holder.isRunning) { "The holder flow stopped before showing the QR code" }
             Thread.sleep(POLL_INTERVAL.inWholeMilliseconds)
