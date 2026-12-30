@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Emulator commands for the end-to-end test in `e2e-tests`.
+#
+# Usage: scripts/test/e2e/emulators <command> [argument]
+#
+#   start-holder           Boot the holder emulator if needed and install the app.
+#   start-verifier POSTER  Boot the verifier emulator with the PNG as a poster in its camera scene,
+#                          and point its camera at the poster.
+#   collect-artifacts      Save screenshots and logs from both emulators.
+#
+# Creates the emulators if they don't exist, on the standard API 34 image, because screenshots on
+# the testing image are black.
+set -o errexit -o nounset -o pipefail
+
+source "$(git rev-parse --show-toplevel)/scripts/env"
+cd "${GIT_ROOT}"
+
+SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+ADB="$SDK/platform-tools/adb"
+EMULATOR="$SDK/emulator/emulator"
+PROTO_DIR="$SDK/emulator/lib"
+SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+APK="${APK:-app/build/outputs/apk/debug/app-debug.apk}"
+
+case "$(uname -m)" in
+  arm64 | aarch64) ABI="arm64-v8a" ;;
+  *) ABI="x86_64" ;;
+esac
+SYSTEM_IMAGE="system-images;android-34;default;$ABI"
+
+HOLDER_AVD="${HOLDER_AVD:-e2eHolder}"
+VERIFIER_AVD="${VERIFIER_AVD:-e2eVerifier}"
+HOLDER="emulator-5554"
+VERIFIER="emulator-5556"
+VERIFIER_GRPC_PORT=8556
+
+# avdmanager follows XDG_CONFIG_HOME (set on GitHub's Ubuntu runners) but the
+# emulator only searches $HOME/.android/avd. Pin one location for both.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
+
+# CI runners have no display, so render off-screen with the software GPU.
+VERIFIER_DISPLAY_FLAGS=()
+if [ -n "${CI:-}" ]; then
+  VERIFIER_DISPLAY_FLAGS=(-no-window -gpu swiftshader_indirect)
+fi
+
+# Camera pose close enough to the wall poster (the holder's whole screen) to read its QR code.
+CAMERA_POSITION="-1.9253217,0.52902037,3.438288"
+CAMERA_ROTATION="-177.35922,-33.5717,171.65665"
+
+OUT="${OUT:-$GIT_ROOT/build/e2e}"
+mkdir -p "$OUT"
+
+log() { echo "[$(date +%H:%M:%S)] $*"; }
+
+fail() {
+  log "FAIL: $*"
+  collect_artifacts
+  exit 1
+}
+
+# adb waits forever for a missing device, so only collect from online ones.
+collect_artifacts() {
+  local serial
+  for serial in "$HOLDER" "$VERIFIER"; do
+    [ "$("$ADB" -s "$serial" get-state 2>/dev/null)" = "device" ] || continue
+    "$ADB" -s "$serial" exec-out screencap -p > "$OUT/$serial-final.png" 2>/dev/null || true
+    "$ADB" -s "$serial" logcat -d > "$OUT/$serial-logcat.txt" 2>/dev/null || true
+  done
+  log "artifacts in $OUT"
+}
+
+# Creates the emulator if it doesn't exist yet.
+ensure_avd() {
+  "$EMULATOR" -list-avds | grep -qx "$1" && return
+  log "creating AVD $1 ($SYSTEM_IMAGE)"
+  yes 2> /dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+  "$SDKMANAGER" "emulator" "platform-tools" "$SYSTEM_IMAGE" > /dev/null
+  echo no | "$AVDMANAGER" create avd -f -n "$1" -k "$SYSTEM_IMAGE" -d pixel_9 > /dev/null
+}
+
+# Waits for the emulator to finish booting. Fails if it takes longer than BOOT_TIMEOUT, or if the
+# emulator process [pid] exits first, showing the end of its log.
+wait_for_boot() {
+  local serial="$1" emulator_log="$2" pid="${3:-}" start=$SECONDS
+  until [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2> /dev/null; then
+      tail -20 "$emulator_log" || true
+      fail "$serial emulator exited during boot"
+    fi
+    if [ $((SECONDS - start)) -ge "$BOOT_TIMEOUT" ]; then
+      tail -20 "$emulator_log" || true
+      fail "$serial did not boot within ${BOOT_TIMEOUT}s"
+    fi
+    sleep 3
+  done
+}
+
+# Calls the verifier emulator's gRPC API: grpc <method> <json>
+grpc() {
+  grpcurl -plaintext -max-time 5 -import-path "$PROTO_DIR" -proto emulator_controller.proto \
+    -d "$2" "127.0.0.1:$VERIFIER_GRPC_PORT" "android.emulation.control.EmulatorController/$1"
+}
+
+start_holder() {
+  command -v maestro > /dev/null || fail "maestro not installed"
+  [ -f "$APK" ] || fail "APK not found at $APK"
+  ensure_avd "$HOLDER_AVD"
+  local pid=""
+  if ! "$ADB" devices | grep -q "^$HOLDER"; then
+    log "booting holder ($HOLDER_AVD)"
+    nohup "$EMULATOR" -avd "$HOLDER_AVD" -port 5554 -no-window -no-audio -no-snapshot \
+      -no-boot-anim > "$OUT/holder-emulator.log" 2>&1 &
+    pid=$!
+  fi
+  wait_for_boot "$HOLDER" "$OUT/holder-emulator.log" "$pid"
+  "$ADB" -s "$HOLDER" install -r -g "$APK" > /dev/null
+  "$ADB" -s "$HOLDER" logcat -c
+}
+
+# The poster is set when the emulator starts, so the verifier always starts fresh.
+start_verifier() {
+  local poster="$1"
+  command -v grpcurl > /dev/null || fail "grpcurl not installed"
+  [ -f "$poster" ] || fail "poster not found at $poster"
+  ensure_avd "$VERIFIER_AVD"
+  if "$ADB" devices | grep -q "^$VERIFIER"; then
+    "$ADB" -s "$VERIFIER" emu kill > /dev/null 2>&1 || true
+    while "$ADB" devices | grep -q "^$VERIFIER"; do sleep 1; done
+  fi
+  log "booting verifier ($VERIFIER_AVD)"
+  nohup "$EMULATOR" -avd "$VERIFIER_AVD" -port 5556 -grpc "$VERIFIER_GRPC_PORT" -no-audio \
+    -no-snapshot-load -no-boot-anim -camera-back virtualscene \
+    ${VERIFIER_DISPLAY_FLAGS[@]+"${VERIFIER_DISPLAY_FLAGS[@]}"} \
+    -virtualscene-poster "wall=$poster" -virtualscene-poster "table=$poster" \
+    > "$OUT/verifier-emulator.log" 2>&1 &
+  wait_for_boot "$VERIFIER" "$OUT/verifier-emulator.log" "$!"
+  "$ADB" -s "$VERIFIER" install -r -g "$APK" > /dev/null
+  "$ADB" -s "$VERIFIER" logcat -c
+
+  grpc setPhysicalModel "{\"target\":\"POSITION\",\"value\":{\"data\":[$CAMERA_POSITION]}}" > /dev/null
+  grpc setPhysicalModel "{\"target\":\"ROTATION\",\"value\":{\"data\":[$CAMERA_ROTATION]}}" > /dev/null
+  log "camera pointed at the QR code"
+}
+
+case "${1:-}" in
+  start-holder) start_holder ;;
+  start-verifier) start_verifier "${2:?usage: emulators start-verifier POSTER}" ;;
+  collect-artifacts) collect_artifacts ;;
+  *)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac

@@ -48,6 +48,7 @@ listOf(
     ":credential-format",
     ":credential-verification",
     ":crypto-service",
+    ":e2e-tests",
     ":exchange-format",
     ":holder",
     ":iso18013-6-tests",

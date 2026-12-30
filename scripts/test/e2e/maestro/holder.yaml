@@ -4,11 +4,14 @@ appId: uk.gov.onelogin.sharing.testapp
 - launchApp:
     clearState: true
 - tapOn: Holder
-- tapOn: Jane Doe
+# Starting the journey takes a few seconds. Don't tap again, or the journey starts twice.
+- tapOn:
+    text: Jane Doe
+    retryTapIfNoChange: false
 - extendedWaitUntil:
     visible: QR code to get the list of details you need to share
     timeout: 30000
-# The host decodes this screenshot to get the QR code, then starts the verifier.
+# The test uses this screenshot as the picture the verifier's camera looks at.
 - takeScreenshot: holder-qr
 # Wait while the verifier scans the QR code and connects over Bluetooth.
 - extendedWaitUntil:
